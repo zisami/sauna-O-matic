@@ -1,0 +1,69 @@
+# Einkaufsliste
+
+Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/sauna-O-matic/issues/6) feststehen. Jedes abgeschlossene Ticket trägt seine Geräte hier ein. Preise sind Richtwerte, leer heißt unbekannt.
+
+**Status:** ✅ entschieden · 🧪 Versuch (Rückfallebene definiert) · ⏳ entschieden, Typ oder Position noch offen
+
+## Steuerung und Kommunikation
+
+| Gerät | Menge | Status | Preis ca. | Quelle |
+|---|---|---|---|---|
+| M5Stack StampPLC (ESP32-S3) | 1 | ✅ | | Vorgabe, [Kommunikation und Firmware-Basis](https://github.com/zisami/sauna-O-matic/issues/20) |
+| M5Stack PoE/Ethernet-Modul A165 (nur Daten) | 1 | ✅ | | [Kommunikation und Firmware-Basis](https://github.com/zisami/sauna-O-matic/issues/20) |
+| M5Stack IO-Modul A176 | 1 | ⏳ | | [Leistungsstellung 11 kW](https://github.com/zisami/sauna-O-matic/issues/10); Bedarf nach Wegfall des Halbleiterrelais neu prüfen |
+| M5Stack Tab5 (Bedieneinheit) | 1 | ✅ | | Vorgabe |
+| Netzteil 24 V DC, Hutschiene | 1 | ⏳ | | Leistung offen (Summe aller 24-V-Verbraucher) |
+
+## Sicherheitskette und Leistung
+
+| Gerät | Menge | Status | Preis ca. | Quelle |
+|---|---|---|---|---|
+| Sicherheitsschütz K1, 4-polig, 25 A, Spule 24 V DC, mit Hilfsschließer (z. B. Finder 22.34) | 1 | ✅ | 15–20 EUR | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
+| Regelschütz K2, Spule 24 V DC, brummfrei | 1 | ✅ | | [Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19) |
+| STB KSD301 140 °C, Hand-Reset | 1 | ✅ | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
+| Not-Aus-Pilz (neben der Tür) | 1 | ✅ | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
+| Türkontakt (Reed) | 1 | ✅ | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
+
+## Sensorik
+
+| Gerät | Menge | Status | Preis ca. | Quelle |
+|---|---|---|---|---|
+| Pt1000-Kabelfühler, Silikonleitung bis 180 °C, 3-Leiter, ca. 5 m (Regelfühler über dem Ofen) | 1 | ✅ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21) |
+| EBYTE MA01-XDXX0400 (4 × PT100/PT1000, Modbus RTU) | 1 | ✅ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21) |
+| XY-MD04 T/H-Fühler (SHT40, Modbus RTU), an den drei Sitzhöhen | 3 | 🧪 | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21); Rückfallebene: 3 × Pt1000 an EBYTE |
+| SenseCAP S-CO2-03 (CO₂/T/H, Modbus RTU), bodennah in der Kabine | 1 | ⏳ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21); Position hängt an Messung, Alternativen werden gesucht |
+
+## Verkabelung und Bedienelemente
+
+| Gerät | Menge | Status | Preis ca. | Quelle |
+|---|---|---|---|---|
+| Lüfterleitung 230 V (3-adrig), je Lüfter eine eigene bis zur Hauptschalteinheit | 2 × nach Leitungsweg | ✅ | | [Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22); Lüfter an StampPLC-Relais R3/R4, kein Zusatzgerät |
+| Busleitung geschirmt, 2 × 2 × 0,5 mm² (RS485 + 24 V) | nach Leitungsweg | ✅ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21) |
+| Abschlusswiderstand 120 Ω | 2 | ✅ | | dto. |
+| Abzweigdosen außen an der Kabine (Stiche zu den Fühlern) | ca. 4 | ✅ | | dto. |
+| Hitzefeste Kabeldurchführungen durch die Kabinenwand | ca. 5 | ✅ | | dto. |
+| Kabinentaster (hitzefest, potenzialfrei) | ≥ 1 | ⏳ | | Stoßlüften ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22)); weitere Funktionen in Aufguss/Wacheln offen |
+
+## Bestand (vorhanden, nicht zu kaufen)
+
+| Gerät | Menge | Daten | Quelle |
+|---|---|---|---|
+| Abluftlüfter MMotors JSC VOK-T 135/100, hitzebeständig bis 150 °C, mit Rückstauklappe | 2 | 230 V, 42 W, 0,34 A, Spaltpol (kein Kondensator), IP44, Ø 100 mm | [Bestandsaufnahme](https://github.com/zisami/sauna-O-matic/issues/17) |
+| LED-Streifen HASDA BYT-3528X120N-12, warmweiß, IP68, 5 m | 2 | 12 V, 120 LEDs/m | [Bestandsaufnahme](https://github.com/zisami/sauna-O-matic/issues/17) |
+| LED-Netzteil LED60W-12V mit integriertem Funk-Dimmer (Schlüsselanhänger-Fernbedienung), je Streifen eines | 2 | 12 V / 5 A / 60 W, IP67, ta max. 50 °C (außerhalb der Kabine) | [Bestandsaufnahme](https://github.com/zisami/sauna-O-matic/issues/17) |
+
+## Noch nicht entschieden
+
+Kommt hinzu, sobald die Tickets geschlossen sind (Kandidaten aus der Recherche in Klammern):
+
+- **Aufguss und Duft** ([Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23)): Tank, Pumpe, Dosierpumpen, Strömungsschalter, Ofenbrause, Modbus-Ausgangsmodul (Richtpreis Eigenbau 150–400 EUR)
+- **Wacheln** ([Wacheln: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/24)): Ventilator, Kanal, Regler (Richtpreis 300–800 EUR)
+- **Anwesenheit** ([Anwesenheit: Lösung und Einsatzzweck festlegen](https://github.com/zisami/sauna-O-matic/issues/25)): ggf. Radar außerhalb der Hitze
+- **Licht** ([Licht: Ansteuerung von Weiß- und RGB-Licht festlegen](https://github.com/zisami/sauna-O-matic/issues/26)): RGBW-Strip bis 125 °C, Modbus-Dimmer, Netzteil
+
+## Erweiterungsliste (bewusst nicht in Phase 1)
+
+- Halbleiterrelais 3 × 30 A (z. B. Carlo Gavazzi RGC3A60D30KGE), für stufenlose Leistung ([Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19))
+- Drehzahlregler Sentera MVS-1-15CDM (Modbus RTU, Hutschiene, Preis auf Anfrage), für stufenlose Lüftung; Verkabelung und Hutschienenplatz vorbereitet ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22))
+- Energiezähler SDM72D-M ([Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19))
+- Beheizte Feuchtesonde E+E HTS801, falls die XY-MD04 ausfallen ([Sensorik: Modbus-RTU-Fühler](https://github.com/zisami/sauna-O-matic/issues/11))

@@ -25,3 +25,11 @@
 **Sicherheitsschütz**: Schütz, das den Ofen allpolig trennt, sobald die Sicherheitskette öffnet. Es schaltet nur bei Start, Ende und Abschaltung, nie zur Regelung.
 
 **Regelschütz**: Schütz, das den Ofen zur Temperaturregelung ein- und ausschaltet. Es liegt in Reihe zum Sicherheitsschütz; ein Fehler am Regelschütz darf die Sicherheitskette nicht aushebeln.
+
+**Kabinentaster**: Hitzefester, potenzialfreier Taster ohne Elektronik in der Kabine, mit dem man einzelne Funktionen auslöst (z. B. Stoßlüften). Er ist keine Bedieneinheit.
+
+**Trocknungslauf**: Lüften der Kabine nach dem Ende des Saunaabends oder nach einer Abschaltung, bis sie trocken ist oder eine Höchstzeit erreicht ist.
+
+**Lüftungsstufe**: Wie stark die Kabine gerade entlüftet wird: aus, ein Lüfter oder beide Lüfter.
+
+**Stoßlüften**: Zeitlich begrenztes Lüften mit der höchsten Lüftungsstufe, danach übernimmt wieder die Automatik.
