@@ -42,7 +42,7 @@ Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/s
 | Abschlusswiderstand 120 Ω | 2 | ✅ | | dto. |
 | Abzweigdosen außen an der Kabine (Stiche zu den Fühlern) | ca. 4 | ✅ | | dto. |
 | Hitzefeste Kabeldurchführungen durch die Kabinenwand | ca. 5 | ✅ | | dto. |
-| Kabinentaster (hitzefest, potenzialfrei) | ≥ 1 | ⏳ | | Stoßlüften ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22)); weitere Funktionen in Aufguss/Wacheln offen |
+| Kabinentaster (hitzefest, potenzialfrei) | ≥ 1 | ⏳ | | Stoßlüften ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22)), Aufguss auslösen ([Anwesenheit: Lösung und Einsatzzweck festlegen](https://github.com/zisami/sauna-O-matic/issues/25)); Anzahl und Zuordnung in Aufguss/Wacheln offen |
 
 ## Bestand (vorhanden, nicht zu kaufen)
 
@@ -58,7 +58,6 @@ Kommt hinzu, sobald die Tickets geschlossen sind (Kandidaten aus der Recherche i
 
 - **Aufguss und Duft** ([Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23)): Tank, Pumpe, Dosierpumpen, Strömungsschalter, Ofenbrause, Modbus-Ausgangsmodul (Richtpreis Eigenbau 150–400 EUR)
 - **Wacheln** ([Wacheln: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/24)): Ventilator, Kanal, Regler (Richtpreis 300–800 EUR)
-- **Anwesenheit** ([Anwesenheit: Lösung und Einsatzzweck festlegen](https://github.com/zisami/sauna-O-matic/issues/25)): ggf. Radar außerhalb der Hitze
 - **Licht** ([Licht: Ansteuerung von Weiß- und RGB-Licht festlegen](https://github.com/zisami/sauna-O-matic/issues/26)): RGBW-Strip bis 125 °C, Modbus-Dimmer, Netzteil
 
 ## Erweiterungsliste (bewusst nicht in Phase 1)
