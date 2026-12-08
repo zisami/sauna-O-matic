@@ -22,7 +22,7 @@
 
 **Hauptschalteinheit**: Verteilerkasten mit der Steuerung, den Leistungsschaltern und allen festen Verkabelungen.
 
-**Bedieneinheit**: Rolle eines separaten Bediengeräts außerhalb der Kabine (z. B. Tab5, Dial, Tough); es können mehrere sein. Eine Bedieneinheit ist entweder *lokal* (fest in Kabinennähe) oder *fern*.
+**Bedieneinheit**: Rolle eines separaten Bediengeräts außerhalb der Kabine (z. B. Tab5, Dial, Tough); es können mehrere sein. Eine Bedieneinheit ist entweder _lokal_ (fest in Kabinennähe) oder _fern_.
 
 **Scharfschalten**: Lokale Handlung an einer lokalen Bedieneinheit oder am Taster, ohne die kein Fernstart möglich ist.
 
