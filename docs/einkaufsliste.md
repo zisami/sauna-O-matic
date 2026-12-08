@@ -44,6 +44,24 @@ Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/s
 | Hitzefeste Kabeldurchführungen durch die Kabinenwand | ca. 5 | ✅ | | dto. |
 | Kabinentaster (hitzefest, potenzialfrei) | ≥ 1 | ⏳ | | Stoßlüften ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22)), Aufguss auslösen ([Anwesenheit: Lösung und Einsatzzweck festlegen](https://github.com/zisami/sauna-O-matic/issues/25)); Anzahl und Zuordnung in Aufguss/Wacheln offen |
 
+## Aufguss und Duft (Ausbaustufe 2/3)
+
+Spezifiziert, gebaut wird später. Jetzt nur Leerrohre ([Wandaufbau: Leerrohre und Durchführungen für alle Funktionen](https://github.com/zisami/sauna-O-matic/issues/30)).
+
+| Gerät | Menge | Status | Preis ca. | Quelle |
+|---|---|---|---|---|
+| Kanister 10–20 l, lichtdicht, Deckel mit Saugrohr und Schnellkupplung | 1–2 | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Membranpumpe 24 V, selbstansaugend, trockenlauffest | 1 | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Schlauch-Dosierpumpe 24 V mit Bürsten-DC-Motor (kein Schrittmotor, sonst kein Umpolen), Viton-Schlauch, z. B. Kamoer KFS/KCS (eine pro Duft) | 5, Ausbau bis Modulkanäle minus 2 | ⏳ | ab ca. 40 USD/Stk. (KFS) | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Modbus-Ausgangsmodul 16 Kanäle, Transistorausgänge (Düfte, Wasserpumpe) | 1 | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Wenderelais 24 V, 2 Umschaltkontakte (Umpolung der Duftpumpen) | 1 | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Duftflasche Braunglas GL45, ca. 150–250 ml, mit Mehrfachdeckel (Sauganschluss, Belüftung) | 1 pro Duft + Reserve | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| PTFE-Schlauch 6 × 1 mm | nach Leitungsweg | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Mischstelle: T-Stücke/Seitenabzweige 4/6 mm (Tropfbewässerung, Aquaristik oder PVDF), eine Einleitung pro Duft; Rückfall POM-Block selbst gefräst | 1 Satz | ⏳ | wenige EUR (PVDF ca. 4 EUR/Stk.) | [Mischstelle: Duftleitungen in die Aufgussleitung einbinden](https://github.com/zisami/sauna-O-matic/issues/29) |
+| Aufgussbrause mit Handeinguss, Zuleitung Kupfer/Biegerohr | 1 | ⏳ | | [Aufgussbrause für runden Ofen Ø 70–80 cm mit Handeinguss](https://github.com/zisami/sauna-O-matic/issues/28) |
+| M5Stack Dial (Bedieneinheit an der Aufguss-Einheit) | 1 | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+| Kabinentaster „Aufguss“ | 1 | ⏳ | | [Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23) |
+
 ## Bestand (vorhanden, nicht zu kaufen)
 
 | Gerät | Menge | Daten | Quelle |
@@ -56,7 +74,6 @@ Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/s
 
 Kommt hinzu, sobald die Tickets geschlossen sind (Kandidaten aus der Recherche in Klammern):
 
-- **Aufguss und Duft** ([Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23)): Tank, Pumpe, Dosierpumpen, Strömungsschalter, Ofenbrause, Modbus-Ausgangsmodul (Richtpreis Eigenbau 150–400 EUR)
 - **Wacheln** ([Wacheln: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/24)): Ventilator, Kanal, Regler (Richtpreis 300–800 EUR)
 - **Licht** ([Licht: Ansteuerung von Weiß- und RGB-Licht festlegen](https://github.com/zisami/sauna-O-matic/issues/26)): RGBW-Strip bis 125 °C, Modbus-Dimmer, Netzteil
 
@@ -66,3 +83,4 @@ Kommt hinzu, sobald die Tickets geschlossen sind (Kandidaten aus der Recherche i
 - Drehzahlregler Sentera MVS-1-15CDM (Modbus RTU, Hutschiene, Preis auf Anfrage), für stufenlose Lüftung; Verkabelung und Hutschienenplatz vorbereitet ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22))
 - Energiezähler SDM72D-M ([Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19))
 - Beheizte Feuchtesonde E+E HTS801, falls die XY-MD04 ausfallen ([Sensorik: Modbus-RTU-Fühler](https://github.com/zisami/sauna-O-matic/issues/11))
+- QR-Codes für Düfte (in der PWA erzeugen, ausdrucken, mit dem Handy einscannen), nur als Idee ([Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23))

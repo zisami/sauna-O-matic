@@ -1,6 +1,12 @@
 # Glossar
 
-**Aufguss**: Einzelnes Ereignis, bei dem Wasser (optional mit Duft) auf die Saunasteine gegeben wird, optional gefolgt von Wacheln.
+**Aufguss**: Gesamter Ablauf aus einer oder mehreren Wellen. Er wird von Hand oder automatisch ausgeführt.
+
+**Welle**: Teil eines Aufgusses: mehrere Würfe hintereinander, danach Wacheln.
+
+**Wurf**: Einzelne Gabe Wasser (optional mit Duft) auf die Saunasteine.
+
+**Duftrezept**: Gespeichertes, bewährtes Mischverhältnis eines oder mehrerer Düfte, das man für Aufgüsse wiederverwendet.
 
 **Aufguss-Schema**: Gespeicherte Parameter eines Aufgusses: Wassermenge, Duft und Dosierung, Wachelprofil, zeitlicher Ablauf.
 
