@@ -16,7 +16,7 @@
 
 **Saunaabend**: Gespeicherte Abfolge aus Aufheizen, Saunagängen und Ruhephasen bis zum Abschalten.
 
-**Sicherheitskette**: Fest verdrahtete Abschaltung des Ofens (STB, Not-Aus), die unabhängig von jeder Software wirkt. Die Steuerung kann sie nur beobachten, nie überbrücken oder zurücksetzen.
+**Sicherheitskette**: Fest verdrahtete Abschaltung des Ofens über den STB, die unabhängig von jeder Software wirkt. Die Steuerung kann sie nur beobachten, nie überbrücken oder zurücksetzen.
 
 **STB** (Sicherheitstemperaturbegrenzer): Bimetall-Schalter über dem Ofen, der bei Übertemperatur auslöst und nur von Hand zurückgesetzt werden kann.
 
@@ -28,6 +28,8 @@
 
 **Fernstart**: Start eines Saunaabends über die PWA oder Home Assistant, nur nach vorherigem Scharfschalten.
 
+**Regelfühler**: Der Temperaturfühler, nach dem die Temperaturregelung den Ofen schaltet. Welcher Fühler das ist, ist wählbar.
+
 **Sicherheitsschütz**: Schütz, das den Ofen allpolig trennt, sobald die Sicherheitskette öffnet. Es schaltet nur bei Start, Ende und Abschaltung, nie zur Regelung.
 
 **Regelschütz**: Schütz, das den Ofen zur Temperaturregelung ein- und ausschaltet. Es liegt in Reihe zum Sicherheitsschütz; ein Fehler am Regelschütz darf die Sicherheitskette nicht aushebeln.
@@ -37,5 +39,7 @@
 **Trocknungslauf**: Lüften der Kabine nach dem Ende des Saunaabends oder nach einer Abschaltung, bis sie trocken ist oder eine Höchstzeit erreicht ist.
 
 **Lüftungsstufe**: Wie stark die Kabine gerade entlüftet wird: aus, ein Lüfter oder beide Lüfter.
+
+**CO₂-Probe**: Kurzes Lüften in festen Abständen, das Kabinenluft am CO₂-Fühler vorbeizieht, damit sein Wert für die Lüftung gilt.
 
 **Stoßlüften**: Zeitlich begrenztes Lüften mit der höchsten Lüftungsstufe, danach übernimmt wieder die Automatik.

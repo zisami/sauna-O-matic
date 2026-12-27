@@ -8,7 +8,7 @@ Stand: Entwurf aus [Wandaufbau: Leerrohre und Durchführungen für alle Funktion
 - **Durch die Dämmung:** Wo eine Leitung die Dämmung durchquert, liegt sie in einem kurzen Stich aus **Metallpanzerschlauch**. Durch die Dampfsperre geht nur die Leitung, mit Silikontülle und Hochtemperatur-Alutape (bis +130 °C, kein Baumarkt-Tape). Hintergrund: [research/leerrohre-hitze.md](../research/leerrohre-hitze.md).
 - **Hinter dem Paneel:** In der Hinterlüftung läuft die Silikonleitung frei zu ihrem Endpunkt. Ein Durchstich kann mehrere Punkte auf derselben Wand versorgen.
 - **Leitungen:** alle in Silikonausführung.
-- **Klemmstellen:** keine in der Kabine und keine in den Außenwänden. Dosen gibt es nur außen an der Vorraumwand (Ofen-Dose, neben der Tür) und im Verteiler in der Werkstatt.
+- **Klemmstellen:** keine in der Kabine und keine in den Außenwänden. Ausnahme: die **Dose an der Abluft** im Kabinenraum, ca. 20 cm über dem Boden, geschützt ausgeführt. Sie ist Busende (120 Ω) mit dem CO₂-Fühler und einem ca. 2 m langen Stich zum Feuchte-/Temperaturfühler. Dosen gibt es nur außen an der Vorraumwand (Ofen-Dose, neben der Tür) und im Verteiler in der Werkstatt.
 - **Trennung:** 230 V bzw. 400 V und Kleinspannung in getrennten Rohren.
 - **Weg und Kennzeichnung:** Alle Rohre laufen über die linke Ecke (von der Tür aus gesehen) zum Verteiler in der Werkstatt. In jedem Rohr liegt ein Zugdraht, jedes Rohr ist an beiden Enden beschriftet.
 - **Elektronik:** sitzt nur im Verteiler. Die Ofen-Dose ist passiv.
@@ -59,3 +59,7 @@ Die Nummer K7 ist frei: Der CO₂-Fühler läuft in K6 mit.
 - Grundriss, Deckenschräge, Lage von Bänken, Fenster, Zuluft, Abluft und Lüftern (Skizze folgt). Daraus ergibt sich die Spalte „Lage“ und die Höhe von H1 und H2.
 - Lage der vorhandenen weißen LED-Streifen und ihrer Netzteile.
 - Zeichnung: Grundriss, Wandabwicklungen, Seitenansicht der Schräge. Sie wird als SVG und DXF aus einer Datendatei erzeugt.
+
+## Bus
+
+Eine Linie, 9600 8N1: Dial (120 Ω) – K3 – Ofen-Dose (nur durchverbunden) – K1 – Verteiler (StampPLC, EBYTE, Energiezähler) – K6 – Dose an der Abluft (120 Ω). Details in [I/O-Belegung und Busplan StampPLC](https://github.com/zisami/sauna-O-matic/issues/36).

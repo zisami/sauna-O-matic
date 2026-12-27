@@ -1,5 +1,7 @@
 # Einkaufsliste
 
+**Phase 1** (sicher heizen, messen, lüften, Bedienung am Dial) umfasst die Abschnitte Steuerung, Sicherheitskette, Sensorik und Verkabelung. Alles Weitere kommt später.
+
 Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/sauna-O-matic/issues/6) feststehen. Jedes abgeschlossene Ticket trägt seine Geräte hier ein. Preise sind Richtwerte, leer heißt unbekannt.
 
 **Status:** ✅ entschieden · 🧪 Versuch (Rückfallebene definiert) · ⏳ entschieden, Typ oder Position noch offen
@@ -10,18 +12,23 @@ Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/s
 |---|---|---|---|---|
 | M5Stack StampPLC (ESP32-S3) | 1 | ✅ | | Vorgabe, [Kommunikation und Firmware-Basis](https://github.com/zisami/sauna-O-matic/issues/20) |
 | M5Stack PoE/Ethernet-Modul A165 (nur Daten) | 1 | ✅ | | [Kommunikation und Firmware-Basis](https://github.com/zisami/sauna-O-matic/issues/20) |
-| M5Stack IO-Modul A176 | 1 | ⏳ | | [Leistungsstellung 11 kW](https://github.com/zisami/sauna-O-matic/issues/10); Bedarf nach Wegfall des Halbleiterrelais neu prüfen |
-| M5Stack Tab5 (Bedieneinheit) | 1 | ✅ | | Vorgabe |
-| Netzteil 24 V DC, Hutschiene | 1 | ⏳ | | Leistung offen (Summe aller 24-V-Verbraucher) |
+| M5Stack IO-Modul A176 | 1 | ⏳ | | möglicher Schaltausgang für die Fühlerversorgung, [Versorgung der Busgeräte im Ruhezustand](https://github.com/zisami/sauna-O-matic/issues/39) |
+| M5Stack Dial v1.1 (K130-V11), Bedieneinheit neben der Tür, Versorgung 24 V an der 6–36-V-Klemme | 1 | ✅ | | Vorgabe; [ADR 0002](adr/0002-lokale-bedieneinheit-ueber-modbus.md) |
+| M5Stack Unit RS485-ISO (U094), Busanschluss des Dial (galvanisch getrennt, 5 V aus dem Grove-Port des Dial) | 1 | ✅ | | [ADR 0002](adr/0002-lokale-bedieneinheit-ueber-modbus.md) |
+| Halterung für den Dial neben der Tür (Eigenbau, z. B. 3D-Druck) | 1 | ⏳ | | keine offizielle Wandhalterung |
+| Netzteil 24 V DC, 60 W, Hutschiene (z. B. Mean Well HDR-60-24) | 1 | ✅ | | [I/O-Belegung und Busplan](https://github.com/zisami/sauna-O-matic/issues/36); Verbrauch ca. 19 W |
+| Sicherungsklemme 5 × 20 mit LED 24 V (z. B. Phoenix UT 4-HESILED 24) | 2 | ✅ | ca. 15–25 EUR gesamt | F1 Steuerung, F2 Feld, [I/O-Belegung und Busplan](https://github.com/zisami/sauna-O-matic/issues/36) |
+| Feinsicherung 5 × 20 träge, 1 A und 2 A | je 2–3 | ✅ | | dto. |
+| Verteilerklemme 0 V, Endhalter | 1 Satz | ✅ | | dto. |
 
 ## Sicherheitskette und Leistung
 
 | Gerät | Menge | Status | Preis ca. | Quelle |
 |---|---|---|---|---|
-| Sicherheitsschütz K1, 4-polig, 25 A, Spule 24 V DC, mit Hilfsschließer (z. B. Finder 22.34) | 1 | ✅ | 15–20 EUR | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
-| Regelschütz K2, Spule 24 V DC, brummfrei | 1 | ✅ | | [Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19) |
+| Sicherheitsschütz K1: Heschen CT1-32, 4 Schließer (L1–L3, N), Spule AC/DC 24 V | 1 | ✅ gekauft | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18), [I/O-Belegung und Busplan](https://github.com/zisami/sauna-O-matic/issues/36) |
+| Regelschütz K2: Heschen CT1-32, 3 Pole genutzt, Spule AC/DC 24 V | 1 | ✅ gekauft | | [Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19), [I/O-Belegung und Busplan](https://github.com/zisami/sauna-O-matic/issues/36) |
+| Energiezähler 3-phasig, Modbus RTU (Bosytro XTM024SD), zwischen K1 und K2, Rückmeldung der Schütze | 1 | ✅ gekauft | | [I/O-Belegung und Busplan](https://github.com/zisami/sauna-O-matic/issues/36); Registertabelle offen |
 | STB KSD301 140 °C, Hand-Reset | 1 | ✅ | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
-| Not-Aus-Pilz (neben der Tür) | 1 | ✅ | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
 | Türkontakt (Reed) | 1 | ✅ | | [Sicherheitskonzept](https://github.com/zisami/sauna-O-matic/issues/18) |
 
 ## Sensorik
@@ -30,8 +37,8 @@ Alle Geräte, die durch Entscheidungen auf der [Map](https://github.com/zisami/s
 |---|---|---|---|---|
 | Pt1000-Kabelfühler, Silikonleitung bis 180 °C, 3-Leiter, ca. 5 m (Regelfühler über dem Ofen) | 1 | ✅ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21) |
 | EBYTE MA01-XDXX0400 (4 × PT100/PT1000, Modbus RTU) | 1 | ✅ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21) |
-| XY-MD04 T/H-Fühler (SHT40, Modbus RTU), an den drei Sitzhöhen | 3 | 🧪 | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21); Rückfallebene: 3 × Pt1000 an EBYTE |
-| SenseCAP S-CO2-03 (CO₂/T/H, Modbus RTU), bodennah in der Kabine | 1 | ⏳ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21); Position hängt an Messung, Alternativen werden gesucht |
+| XY-MD04 T/H-Fühler (SHT40, Modbus RTU), an einer Sitzhöhe, wählbar als Regelfühler | 1 | 🧪 | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21); Rückfallebene: Pt1000 an EBYTE |
+| SenseCAP S-CO2-03 (CO₂/T/H, Modbus RTU), in der Kabine bodennah neben den Absaugöffnungen, Wert über CO₂-Probe | 1 | ✅ | | [Sensorik: Fühler und Positionen](https://github.com/zisami/sauna-O-matic/issues/21), [Lüftung](https://github.com/zisami/sauna-O-matic/issues/22) |
 
 ## Verkabelung und Bedienelemente
 
@@ -81,6 +88,5 @@ Kommt hinzu, sobald die Tickets geschlossen sind (Kandidaten aus der Recherche i
 
 - Halbleiterrelais 3 × 30 A (z. B. Carlo Gavazzi RGC3A60D30KGE), für stufenlose Leistung ([Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19))
 - Drehzahlregler Sentera MVS-1-15CDM (Modbus RTU, Hutschiene, Preis auf Anfrage), für stufenlose Lüftung; Verkabelung und Hutschienenplatz vorbereitet ([Lüftung: Ansteuerung und Regelgrößen festlegen](https://github.com/zisami/sauna-O-matic/issues/22))
-- Energiezähler SDM72D-M ([Leistungsstellung: stufig oder stufenlos](https://github.com/zisami/sauna-O-matic/issues/19))
 - Beheizte Feuchtesonde E+E HTS801, falls die XY-MD04 ausfallen ([Sensorik: Modbus-RTU-Fühler](https://github.com/zisami/sauna-O-matic/issues/11))
 - QR-Codes für Düfte (in der PWA erzeugen, ausdrucken, mit dem Handy einscannen), nur als Idee ([Aufguss und Duft: Lösung wählen](https://github.com/zisami/sauna-O-matic/issues/23))

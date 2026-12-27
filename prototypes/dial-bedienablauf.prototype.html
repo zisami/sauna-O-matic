@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYP – Bedienablauf am Dial</title>
+<style>
+  :root { --akzent:#e8742a; --text:#222; --grau:#777; --linie:#ddd; --bg:#fafaf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text); background:var(--bg); }
+  main { max-width:1800px; margin:0 auto; padding:20px 24px 60px; }
+  h1 { font-size:21px; margin:0 0 4px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--grau); margin:18px 0 8px; }
+  .wegwerf { display:inline-block; background:#fde7d8; color:#9a4310; border-radius:4px; padding:1px 8px; font-size:12px; font-weight:600; margin-left:8px; vertical-align:middle; }
+  .intro { color:#444; max-width:1200px; margin:4px 0 12px; }
+  .oben { display:grid; grid-template-columns: 400px minmax(340px, 1fr) minmax(360px, 460px); gap:24px; align-items:start; }
+  .karte { background:#fff; border:1px solid var(--linie); border-radius:10px; padding:14px 16px; }
+  button { font:inherit; border:1px solid #ccc; background:#fff; border-radius:7px; padding:5px 11px; cursor:pointer; margin:0 6px 6px 0; }
+  button:hover { border-color:var(--akzent); }
+  button:disabled { opacity:.4; cursor:default; border-color:#ccc; }
+  button.primaer { background:var(--akzent); border-color:var(--akzent); color:#fff; }
+  button.an { background:#333; color:#fff; border-color:#333; }
+  .spalte-sticky { position:sticky; top:12px; }
+
+  /* Dial */
+  .dialbox { display:flex; flex-direction:column; align-items:center; }
+  .gehaeuse { width:390px; height:390px; border-radius:50%; background:#2b2b2b; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 0 0 10px #444, 0 6px 18px rgba(0,0,0,.25); }
+  .screen { position:relative; width:240px; height:240px; transform:scale(1.4); border-radius:50%; overflow:hidden; background:#000; color:#fff; user-select:none; cursor:pointer; font-family: system-ui, sans-serif; }
+  .screen .mitte { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px 26px 40px; }
+  .screen .grossZeile { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .screen .grossZeile .symbol { width:20px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .screen .gross { font-size:52px; font-weight:600; line-height:1; letter-spacing:-1px; }
+  .screen .mittel { font-size:26px; font-weight:600; line-height:1.1; }
+  .screen .label { font-size:12px; color:#aaa; text-transform:uppercase; letter-spacing:.08em; margin-bottom:4px; }
+  .screen .klein { font-size:12px; color:#bbb; margin-top:5px; }
+  .screen .luefter { vertical-align:-2px; margin-left:2px; }
+  .screen .luefterGross .luefter { width:18px; height:18px; margin:0; }
+  .screen .dreht { animation: drehen linear infinite; }
+  .screen .flackert { transform-box: fill-box; transform-origin: 50% 100%; animation: flackern 0.7s ease-in-out infinite; }
+  @keyframes drehen { to { transform: rotate(360deg); } }
+  @keyframes flackern { 0%,100% { transform: scale(1,1) skewX(0); } 25% { transform: scale(0.94,1.12) skewX(-4deg); } 55% { transform: scale(1.04,0.9) skewX(3deg); } 80% { transform: scale(0.97,1.06) skewX(-2deg); } }
+  .screen .mitte.unterkopf { padding-top:56px; }
+  .screen .hint { font-size:10.5px; color:#999; margin-top:8px; }
+  .screen .edit { color:var(--akzent); }
+  .screen .kopf { position:absolute; top:36px; left:0; right:0; text-align:center; font-size:10.5px; color:#bbb; letter-spacing:.04em; }
+  .screen .punkt { position:absolute; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:#666; z-index:4; }
+  .screen .punkt.an { background:#fff; width:8px; height:8px; margin:-4px 0 0 -4px; }
+  .screen svg.ring { position:absolute; inset:0; z-index:2; pointer-events:none; }
+  .screen .taste { position:absolute; left:0; right:0; bottom:0; height:46px; z-index:3; text-align:center; padding-top:6px; font-size:12px; font-weight:600; color:#fff; letter-spacing:.03em; border-top:1px solid rgba(255,255,255,.3); }
+  .screen .taste .pfeil { position:absolute; left:0; right:0; bottom:4px; font-size:10px; }
+  .screen .diagramm { position:absolute; left:38px; top:100px; }
+  .screen .achse { position:absolute; font-size:9px; color:#888; }
+  .screen.offline { background:#333; }
+  /* Blinken als CSS-Animation am Bildschirm selbst: das Neuzeichnen des Inhalts alle 0,5 s stört sie nicht. */
+  .screen.blink-stoerung { animation: blinkStoerung 1s steps(1) infinite; }
+  .screen.blink-warnung { animation: blinkWarnung 2s steps(1) infinite; }
+  @keyframes blinkStoerung { 0% { background:#5e0a0a; } 50% { background:#c41e1e; } }
+  @keyframes blinkWarnung { 0% { background:#6a3e04; } 50% { background:#c4720e; } }
+  .screen.dimm { background:#000; }
+  .dialknoepfe { margin-top:14px; text-align:center; }
+  .tonanzeige { font-size:12.5px; color:#9a4310; min-height:18px; text-align:center; }
+
+  /* Zustand */
+  .zustand table { width:100%; border-collapse:collapse; font-size:13px; }
+  .zustand td { padding:2px 0; border-bottom:1px solid #f0f0f0; vertical-align:top; }
+  .zustand td:first-child { color:var(--grau); width:44%; }
+  .zustand td.neu { background:#fff1e6; }
+  .zustand h3 { font-size:12.5px; margin:10px 0 4px; }
+  .zustand h3:first-child { margin-top:0; }
+  .log { font-size:12px; color:#555; max-height:180px; overflow:auto; margin-top:10px; }
+  .log div { padding:1px 0; }
+
+  .tabs { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
+  .tabs button { margin:0; padding:4px 9px; font-size:12.5px; }
+  .tabs button.aktiv { background:var(--akzent); color:#fff; border-color:var(--akzent); }
+  .schritte button { display:block; text-align:left; width:100%; font-size:13px; }
+  .schritte button.fertig { color:#999; text-decoration:line-through; }
+  .unten { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .fragen li { margin-bottom:7px; }
+  .fragen b { color:#9a4310; }
+  table.toene { border-collapse:collapse; font-size:13px; }
+  table.toene td, table.toene th { padding:3px 10px 3px 0; border-bottom:1px solid #eee; text-align:left; vertical-align:middle; }
+  table.toene th { font-size:12px; color:var(--grau); font-weight:600; }
+  table.toene button { margin:0 0 0 2px; padding:1px 7px; font-size:12px; }
+  table.toene .klein { color:var(--grau); font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bedienablauf am Dial <span class="wegwerf">PROTOTYP · wegwerfen</span></h1>
+  <p class="intro">
+    <b>Frage:</b> Wie bedient man in Phase 1 die Sauna am M5Stack Dial? <b>Modell:</b> Der Dial entscheidet nichts
+    (<a href="../docs/adr/0002-lokale-bedieneinheit-ueber-modbus.md">ADR 0002</a>): Der StampPLC schreibt als Modbus-Master alle 0,5 s seinen Zustand in den Dial
+    und holt sich ein einziges Befehlsfeld ab. Der Dial hält nur Seite, gerade eingestellten Wert und Töne.
+    <b>Bedienen:</b> Mausrad oder ←/→ = drehen · Klick oder Leertaste = drücken · 2 s gedrückt halten oder H = halten. Touch wirkt wie Klick. Code: 1234.
+  </p>
+
+  <div class="oben">
+    <div class="dialbox spalte-sticky">
+      <div class="gehaeuse" id="gehaeuse"><div class="screen" id="screen"></div></div>
+      <div class="dialknoepfe">
+        <button onclick="eingabe('drehen',-1)">⟲ links</button>
+        <button onclick="eingabe('drehen',1)">⟳ rechts</button>
+        <button onclick="eingabe('druecken')">Drücken</button>
+        <button onclick="eingabe('halten')">Halten 2 s</button>
+      </div>
+      <div class="tonanzeige" id="tonanzeige"></div>
+      <label style="font-size:12.5px"><input type="checkbox" id="toene" checked> Töne abspielen (Buzzer des Dials)</label>
+      <h2 style="align-self:stretch">Welt und StampPLC</h2>
+      <div style="align-self:stretch">
+        <button id="b-bus" onclick="welt.bus()">Bus trennen</button>
+        <button id="b-tuer" onclick="welt.tuer()">Tür öffnen</button>
+        <button id="b-stb" onclick="welt.stb()">STB löst aus</button>
+        <button onclick="welt.co2()">CO₂ steigt stark</button>
+        <button onclick="welt.sht()">SHT40 fällt aus</button>
+        <br>
+        <button onclick="vorspulen(1)">+1 min</button>
+        <button onclick="vorspulen(10)">+10 min</button>
+        <button onclick="vorspulen(60)">+1 h</button>
+        <button id="b-pause" onclick="pause=!pause; zeichnen()">Saunazeit anhalten</button>
+        <div style="font-size:12px;color:#777">Zeitraffer: 0,5 s echt = 30 s Sauna. Angehalten läuft die Busabfrage weiter.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="karte zustand">
+        <h3>Vom StampPLC in den Dial geschrieben</h3>
+        <table id="t-plc"></table>
+        <h3>Im Dial (lokal)</h3>
+        <table id="t-dial"></table>
+        <h3>Befehlsfeld (Dial → StampPLC)</h3>
+        <table id="t-befehl"></table>
+      </div>
+      <div class="log karte" id="log"></div>
+    </div>
+
+    <div class="spalte-sticky">
+      <div class="karte">
+        <h2 style="margin-top:0">Geführte Abläufe</h2>
+        <div class="tabs" id="tabs"></div>
+        <p id="szenario-text" style="margin-top:0"></p>
+        <div class="schritte" id="schritte"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="unten">
+    <div>
+      <h2>Bedienkonzept</h2>
+      <ul class="fragen">
+        <li><b>Eine Taste:</b> Klick auf die Glasfläche oder Touch irgendwo auf dem Display lösen dasselbe aus: die Aktion, die unten in der Taste steht. Halten 2 s startet bzw. stoppt.
+          Drehen blättert. Keine Touch-Zonen.</li>
+        <li><b>Seiten</b> (Punkte im Bogen oben am Rand): Ohne Saunaabend Start · Soll · Saunazeit · Messwerte · Statistik · Einstellungen.
+          Während er läuft Übersicht · Soll · Saunazeit · Lüftung · Messwerte · Statistik · Einstellungen. Nach 8 s ohne Eingabe zurück zur ersten Seite.
+          In Untermenüs steht oben nur der Menüname.</li>
+        <li><b>Saunazeit in Stunden ab Bereit</b> (höchstens 6 h). Das voraussichtliche Ende steht immer als Uhrzeit mit „Uhr“ dabei.</li>
+        <li><b>Abschaltzeit 00:00 Uhr:</b> Der Saunaabend endet zur Saunazeit oder um 00:00 Uhr, was früher kommt. Würde er länger laufen,
+          kommt ein eigener Bildschirm „Ende um 00:00 Uhr – verlängern bis ca. 02:14 Uhr?“: Drücken = verlängern, Drehen = nein. Uhrzeit in den Einstellungen.</li>
+        <li><b>Tür offen:</b> Während des Saunaabends nach 2 min Warnton und Meldung (Quittieren stellt den Ton ab, Hinweis bleibt auf der Übersicht),
+          nach 10 min geht der Ofen aus und der Trocknungslauf beginnt. Beide Zeiten in den Einstellungen. Start bei offener Tür ist erlaubt.
+          Hebt „kein Tür-Zeitalarm“ aus <a href="https://github.com/zisami/sauna-O-matic/issues/25">Anwesenheit: Lösung und Einsatzzweck festlegen</a> auf.</li>
+        <li><b>Lüftung:</b> Stoßlüften mit ablaufendem Bogen und „bis 19:11 Uhr“.</li>
+        <li><b>Messwerte:</b> alle Fühler mit Verlauf. <b>Statistik:</b> eine Kennzahl pro Seite.</li>
+        <li><b>Regelfühler</b> ab Werk der SHT40 auf der obersten Bank. Fällt er während des Saunaabends aus: Störung, Ofen aus.
+          Weiter geht es nur von Hand: in den Einstellungen Pt1000 wählen, das Soll selbst anpassen (der Pt1000 misst etwa 20 °C mehr) und neu starten. Ist der Pt1000 Regelfühler, ist ein SHT40-Ausfall nur eine Warnung.</li>
+        <li><b>Hysterese</b> in den Einstellungen: Ofen aus bei Soll + 1 °C, wieder ein bei Soll − 2 °C (je 0,5–5 °C). Bereit gilt ab Soll − unterer Hysterese.</li>
+        <li><b>Meldungen:</b> Störung rot, blinkt im 1-s-Takt, Dauerton bis quittiert · Warnung orange, blinkt im 2-s-Takt
+          (auch „Keine Verbindung“, ohne alte Werte) · Hinweis blau, bleibt auf der Übersicht · Rückfrage violett, Drücken = ja, Drehen = nein.</li>
+        <li><b>Tonart</b> in den Einstellungen für alle Töne gemeinsam: nüchtern, 8-Bit oder Melodie.</li>
+        <li><b>Ofen und Lüftung</b> neben der großen Temperatur (Übersicht und Start): links die Flamme, flackert solange der Ofen heizt, sonst grau; rechts immer zwei Lüfter untereinander: Stufe 0 beide grau, Stufe 1 der obere dreht, Stufe 2 beide drehen schneller.</li>
+        <li><b>Lautstärke</b> in den Einstellungen (aus/leise/mittel/laut) nur für Bedientöne. Warnungen, Rückfragen und Alarme immer laut.</li>
+        <li><b>Festgelegt:</b> Schaltspiele gesamt im Flash des StampPLC · Verlauf nur im RAM · Code fest in der Firmware (später über PWA oder Home Assistant änderbar) · Dimmen nach 60 s ohne Saunaabend.</li>
+      </ul>
+      <h2>Tonlabor (Buzzer im Dial)</h2>
+      <p style="margin:0 0 6px;font-size:13px;color:#444">▶ spielt zum Vergleich ab. Am Dial wählt man die Tonart für alle Töne gemeinsam: Einstellungen → Tonart (beim Drehen erklingt eine Hörprobe). Ziel: Am Ton allein erkennen, was los ist.</p>
+      <div id="tonlabor"></div>
+    </div>
+    <div>
+      <h2>Offene Vorschläge</h2>
+      <p>Alles entschieden. Die Einstellungen-Seiten sind jetzt grau, weil Violett für Rückfragen steht.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   DialLogik – reiner Zustandsautomat des Dials, ohne DOM.
+   Ereignisse: master (Register vom StampPLC), zeit (ms vergangen),
+   drehen (±1), druecken, halten.
+   ============================================================ */
+const DialLogik = (() => {
+  const GRENZEN = {
+    soll:        { min: 40,  max: 110,  schritt: 5 },
+    dauer:       { min: 30,  max: 360,  schritt: 15 },
+    rest:        { min: 15,  max: 360,  schritt: 15 },
+    co2Stufe1:   { min: 600, max: 2000, schritt: 100 },
+    co2Stufe2:   { min: 700, max: 3000, schritt: 100 },
+    probe:       { min: 1,   max: 15,   schritt: 1 },
+    stossDauer:  { min: 5,   max: 30,   schritt: 5 },
+    abschalt:    { min: 540, max: 900,  schritt: 30 },  // Minuten ab 12:00, 720 = 00:00
+    tuerWarnung: { min: 1,   max: 10,   schritt: 1 },
+    tuerAus:     { min: 5,   max: 30,   schritt: 5 },
+    preis:       { min: 10,  max: 80,   schritt: 1 },   // ct/kWh
+    hystOben:    { min: 0.5, max: 5,    schritt: 0.5 },
+    hystUnten:   { min: 0.5, max: 5,    schritt: 0.5 },
+    lautstaerke: { min: 0,   max: 3,    schritt: 1 },   // aus, leise, mittel, laut
+    tonart:      { min: 0,   max: 2,    schritt: 1 },   // nüchtern, 8-Bit, Melodie
+  };
+  const BUS_TIMEOUT = 3000, EDIT_TIMEOUT = 10000, ZURUECK_NACH = 8000, MENUE_TIMEOUT = 60000, DIMMEN_NACH = 60000, ALARM_ALLE = 4000;
+  const EINSTELLBAR = ['soll', 'dauer', 'hystOben', 'hystUnten', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis', 'lautstaerke', 'tonart'];
+  const laeuft = (z) => z === 'aufheizen' || z === 'bereit';
+
+  function anfang() {
+    return { plc: null, seitMaster: 0, seite: 0, edit: null, menue: null, pin: null, befehl: null, seq: 0,
+             gesehen: [], ruhe: 0, gedimmt: false, alarmMs: 0, ton: { art: null, nr: 0 }, notiz: '' };
+  }
+
+  function seiten(s) {
+    const p = s.plc;
+    if (!p) return [];
+    if (s.menue === 'messwerte') return ['m_ofen', 'm_sitz', 'm_sitzRF', 'm_boden', 'm_bodenRF', 'm_co2', 'm_leistung', 'zurueck'];
+    if (s.menue === 'statistik') return ['s_aufheizen', 's_halten', 's_quote', 's_takt', 's_schaltspiele', 's_energie', 'zurueck'];
+    if (s.menue === 'einstellungen')
+      return p.einstellungen === 'offen'
+        ? ['fuehler', 'hystOben', 'hystUnten', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis', 'lautstaerke', 'tonart', 'zurueck'] : ['code'];
+    if (laeuft(p.zustand)) return ['uebersicht', 'soll', 'rest', 'lueftung', 'messwerte', 'statistik', 'einstellungen'];
+    if (p.zustand === 'trocknen') return ['trocknen', 'start', 'soll', 'dauer', 'messwerte', 'statistik', 'einstellungen'];
+    if (p.zustand === 'stoerung') return ['stoerung'];
+    return ['start', 'soll', 'dauer', 'messwerte', 'statistik', 'einstellungen'];
+  }
+
+  const verbunden = (s) => s.plc !== null && s.seitMaster < BUS_TIMEOUT;
+
+  function offeneMeldung(s) {
+    if (!s.plc) return null;
+    return s.plc.meldungen.find((m) => m.art === 'stoerung')
+        || s.plc.meldungen.find((m) => m.art === 'frage')
+        || s.plc.meldungen.find((m) => m.art === 'warnung' && !s.gesehen.includes(m.id))
+        || null;
+  }
+
+  const ton = (s, art, variante = null) => ({ ...s, ton: { art, variante, nr: s.ton.nr + 1 } });
+  const sende = (s, befehl) => ({ ...s, seq: s.seq + 1, befehl: { ...befehl, seq: s.seq + 1 } });
+  const menueVerlassen = (s) => s.menue === 'einstellungen'
+    ? { ...sende(s, { art: 'sperren' }), menue: null, pin: null, edit: null, seite: 0 }
+    : { ...s, menue: null, pin: null, edit: null, seite: 0 };
+
+  function reduce(s, ev) {
+    switch (ev.typ) {
+      case 'master': {
+        const alt = s.plc, r = ev.register;
+        let n = { ...s, plc: r, seitMaster: 0, notiz: '' };
+        if (n.befehl && r.quittSeq >= n.befehl.seq) n.befehl = null;
+        if (n.menue === 'einstellungen' && alt && alt.einstellungen === 'offen' && r.einstellungen !== 'offen')
+          n = { ...n, menue: null, edit: null, seite: 0, notiz: 'Einstellungen gesperrt' };
+        if (!n.menue && (!alt || alt.zustand !== r.zustand)) n = { ...n, seite: 0, edit: null, gedimmt: false, ruhe: 0 };
+        n.seite = Math.min(n.seite, Math.max(0, seiten(n).length - 1));
+        n.gesehen = n.gesehen.filter((id) => r.meldungen.some((m) => m.id === id));
+        if (alt && r.signal.seq !== alt.signal.seq) n = ton(n, r.signal.art);
+        if (r.alarm && (!alt || alt.alarm !== r.alarm)) n = { ...ton(n, r.alarm), alarmMs: 0, gedimmt: false };
+        return n;
+      }
+      case 'zeit': {
+        let n = { ...s, seitMaster: s.seitMaster + ev.ms, ruhe: s.ruhe + ev.ms, notiz: '' };
+        if (n.edit && n.ruhe > EDIT_TIMEOUT) n = { ...n, edit: null, notiz: 'Einstellen verworfen (10 s ohne Eingabe)' };
+        if (n.pin && n.ruhe > EDIT_TIMEOUT) n = { ...n, pin: null, menue: null, seite: 0, notiz: 'Code-Eingabe abgebrochen' };
+        if (n.menue && n.ruhe > MENUE_TIMEOUT && verbunden(n)) n = { ...menueVerlassen(n), notiz: 'Menü nach 60 s ohne Eingabe verlassen' };
+        if (!n.menue && !n.edit && n.seite !== 0 && n.ruhe > ZURUECK_NACH) n = { ...n, seite: 0, notiz: 'zurück zur ersten Seite' };
+        if (n.plc && !laeuft(n.plc.zustand) && n.ruhe > DIMMEN_NACH) n.gedimmt = true;
+        if (n.plc && n.plc.alarm && verbunden(n)) {
+          n.alarmMs += ev.ms;
+          if (n.alarmMs >= ALARM_ALLE) n = { ...ton(n, n.plc.alarm), alarmMs: 0 };
+        } else n.alarmMs = 0;
+        return n;
+      }
+    }
+
+    // Eingaben
+    if (!verbunden(s)) return { ...s, notiz: 'Eingabe ignoriert: keine Verbindung' };
+    let n = { ...s, ruhe: 0, notiz: '' };
+    if (n.gedimmt) return { ...n, gedimmt: false, notiz: 'Dial geweckt' };
+    if (ev.typ !== 'halten') n = ton(n, ev.typ === 'drehen' ? 'tick' : 'klick');
+    const z = n.plc.zustand;
+    const liste = seiten(n);
+    const seite = liste[n.seite];
+    const meldung = offeneMeldung(n);
+
+    if (ev.typ === 'halten') {
+      if (laeuft(z) || (z === 'trocknen' && seite !== 'start'))
+        return { ...sende(ton(n, 'stopp'), { art: 'stopp' }), menue: null, pin: null, edit: null, seite: 0, notiz: 'Halten: Stopp gesendet' };
+      if (meldung) return { ...ton(n, 'nein'), notiz: 'Erst die Meldung quittieren' };
+      if (seite === 'start' && !n.menue) {
+        if (n.plc.startSperre) return { ...ton(n, 'nein'), notiz: 'Start gesperrt: ' + n.plc.startSperre };
+        return { ...sende(ton(n, 'start'), { art: 'start' }), notiz: 'Halten: Start gesendet' };
+      }
+      return { ...ton(n, 'nein'), notiz: 'Halten: hier ohne Wirkung' };
+    }
+
+    if (meldung && meldung.art === 'frage') {
+      if (ev.typ === 'druecken') return { ...sende(n, { art: 'quittieren', id: meldung.id }), notiz: 'Rückfrage: verlängern' };
+      return { ...sende(n, { art: 'ablehnen', id: meldung.id }), notiz: 'Rückfrage: nein' };
+    }
+    if (meldung) {
+      if (ev.typ === 'druecken') {
+        n = sende(n, { art: 'quittieren', id: meldung.id });
+        if (meldung.art === 'warnung') n.gesehen = [...n.gesehen, meldung.id];
+        return { ...n, notiz: `Meldung „${meldung.id}“ quittiert` };
+      }
+      return { ...n, notiz: 'Erst die Meldung quittieren (Drücken)' };
+    }
+
+    if (n.pin) {
+      if (ev.typ === 'drehen') return { ...n, pin: { ...n.pin, aktuell: (n.pin.aktuell + ev.richtung + 10) % 10 } };
+      const ziffern = [...n.pin.ziffern, n.pin.aktuell];
+      if (ziffern.length < 4) return { ...n, pin: { ziffern, aktuell: 0 } };
+      return { ...sende(n, { art: 'entsperren', code: ziffern.join('') }), pin: null, seite: 0, notiz: 'Code gesendet' };
+    }
+
+    if (n.edit) {
+      const e = n.edit;
+      if (ev.typ === 'drehen') {
+        if (e.feld === 'fuehler') return { ...n, edit: { ...e, wert: e.wert === 'pt1000' ? 'sht40' : 'pt1000' } };
+        const g = GRENZEN[e.feld];
+        const wert = Math.max(g.min, Math.min(g.max, e.wert + ev.richtung * g.schritt));
+        if (e.feld === 'tonart') n = ton(n, 'bereit', 'ABC'[wert]);
+        return { ...n, edit: { ...e, wert } };
+      }
+      return { ...sende(n, { art: e.feld, wert: e.wert }), edit: null, notiz: `${e.feld} = ${e.wert} gesendet` };
+    }
+
+    if (ev.typ === 'drehen') return { ...n, seite: (n.seite + ev.richtung + liste.length) % liste.length };
+
+    if (EINSTELLBAR.includes(seite)) return { ...n, edit: { feld: seite, wert: n.plc[seite] } };
+    switch (seite) {
+      case 'start': return { ...n, notiz: 'Zum Starten 2 s halten' };
+      case 'rest': return { ...n, edit: { feld: 'rest', wert: Math.max(15, Math.ceil(n.plc.rest / 15) * 15) } };
+      case 'fuehler':
+        if (laeuft(z)) return { ...n, notiz: 'Regelfühler nur ohne Heizen wählbar' };
+        return { ...n, edit: { feld: 'fuehler', wert: n.plc.fuehler } };
+      case 'lueftung': return { ...sende(n, { art: 'stoss' }), notiz: 'Stoßlüften gesendet' };
+      case 'einstellungen':
+        if (n.plc.einstellungen === 'offen') return { ...n, menue: 'einstellungen', seite: 0 };
+        return { ...n, menue: 'einstellungen', pin: { ziffern: [], aktuell: 0 }, seite: 0 };
+      case 'code':
+        if (n.plc.einstellungen === 'falsch') return { ...menueVerlassen(n), notiz: 'Falscher Code, zurück' };
+        return n;
+      case 'messwerte': case 'statistik': return { ...n, menue: seite, seite: 0 };
+      case 'zurueck': return { ...menueVerlassen(n), notiz: 'Menü verlassen' };
+      default: return n;
+    }
+  }
+
+  return { anfang, reduce, seiten, verbunden, offeneMeldung, laeuft, GRENZEN };
+})();
+
+/* ============================================================
+   Simulierter StampPLC (nur Prüfstand, nicht Teil der Frage)
+   ============================================================ */
+const CODE = '1234';
+const EINSTELLUNGEN = ['fuehler', 'hystOben', 'hystUnten', 'lautstaerke', 'tonart', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis'];
+const TAKT_MIN = 5, SCHALTSPIELE_BISHER = 4306, VERLAUF_PUNKTE = 60;
+const uhr = (min) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+
+function plcAnfang() {
+  return { zustand: 'aus', ist: 21, soll: 80, dauer: 180, rest: 0, trockenRest: 0, ah: 10, co2: 600,
+           stufe: 0, stossRest: 0, tuer: 'zu', tuerOffenMin: 0, tuerStumm: false, fuehler: 'sht40', kette: true, busOk: true, shtOk: true,
+           co2Stufe1: 1000, co2Stufe2: 1500, probe: 4, stossDauer: 10, abschalt: 720, tuerWarnung: 2, tuerAus: 10, preis: 30, einstellungen: 'gesperrt',
+           hystOben: 1, hystUnten: 2, lautstaerke: 2, tonart: 0,
+           zeit: 19 * 60, freigabe: false, abgelehnt: false, signal: { art: null, seq: 0 },
+           k2: false, seitSchalt: 99, leistung: 0, energie: 0, energieAufheizen: null, uhr: 0, aufheizEnde: null, startTemp: 21,
+           bereitMin: null, bereitMax: null, bereitZeit: 0, bereitAn: 0, takte: { an: [], aus: [] }, schaltspiele: 0,
+           verlauf: [], meldungen: [], quittSeq: 0 };
+}
+
+const sitzTemp = (p) => 20 + (p.ist - 20) * 0.75;
+const bodenTemp = (p) => 20 + (p.ist - 20) * 0.35;
+const relFeuchte = (ah, t) => Math.min(100, (ah * (273.15 + t)) / (6.112 * Math.exp((17.67 * t) / (t + 243.5)) * 2.1674));
+const regelOk = (p) => p.fuehler !== 'sht40' || p.shtOk;
+const regelwert = (p) => (p.fuehler === 'pt1000' ? p.ist : p.shtOk ? sitzTemp(p) : null);
+const abschaltUhr = (p) => (p.abschalt + 720) % 1440;
+const bisAbschalt = (p) => (abschaltUhr(p) - p.zeit + 1440) % 1440;
+const aufheizRest = (p) => (p.zustand === 'bereit' || !regelOk(p) ? 0 : Math.max(0, (p.soll - p.hystUnten - regelwert(p)) / 1.3));
+const geplanteMin = (p) => aufheizRest(p) + (DialLogik.laeuft(p.zustand) ? p.rest : p.dauer);
+const gekappt = (p) => !p.freigabe && geplanteMin(p) > bisAbschalt(p);
+const endeUhr = (p) => (gekappt(p) ? abschaltUhr(p) : (p.zeit + geplanteMin(p)) % 1440);
+const signal = (p, art) => { p.signal = { art, seq: p.signal.seq + 1 }; };
+
+function messwerte(p) {
+  const sitz = sitzTemp(p), boden = bodenTemp(p);
+  return { ofen: p.ist, sitz: p.shtOk ? sitz : null, sitzRF: p.shtOk ? relFeuchte(p.ah, sitz) : null,
+           boden, bodenRF: relFeuchte(p.ah, boden), co2: p.co2, leistung: p.leistung };
+}
+
+function verlaufVerdichten(v) {
+  if (v.length <= VERLAUF_PUNKTE) return v.map((x) => ({ ...x }));
+  const out = [], k = v.length / VERLAUF_PUNKTE;
+  for (let i = 0; i < VERLAUF_PUNKTE; i++) {
+    const teil = v.slice(Math.floor(i * k), Math.floor((i + 1) * k)), o = {};
+    for (const f of Object.keys(v[0])) o[f] = teil.some((x) => x[f] === null) ? null : teil.reduce((a, x) => a + x[f], 0) / teil.length;
+    out.push(o);
+  }
+  return out;
+}
+
+function plcRegister(p) {
+  const m = messwerte(p), laeuft = DialLogik.laeuft(p.zustand);
+  const rund = (v, n = 0) => (v === null || v === undefined ? null : Math.round(v * 10 ** n) / 10 ** n);
+  const mittel = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const alarm = p.meldungen.some((x) => x.art === 'stoerung') ? 'stoerung'
+              : p.meldungen.some((x) => x.id === 'tuer' && x.art === 'warnung') ? 'tuer' : null;
+  return { zustand: p.zustand, ist: regelOk(p) ? Math.round(regelwert(p)) : null, soll: p.soll, dauer: p.dauer, rest: Math.round(p.rest),
+           trockenRest: Math.round(p.trockenRest),
+           uhrzeit: Math.floor(p.zeit), ende: laeuft || p.zustand === 'aus' ? Math.round(endeUhr(p)) : null,
+           endeGeschaetzt: p.zustand !== 'bereit', gekappt: gekappt(p), freigabe: p.freigabe,
+           aufheizRestMin: Math.round(aufheizRest(p)), abschalt: p.abschalt,
+           ofen: rund(m.ofen), sitz: rund(m.sitz), sitzRF: rund(m.sitzRF), sitzAF: p.shtOk ? rund(p.ah, 1) : null,
+           boden: rund(m.boden), bodenRF: rund(m.bodenRF), bodenAF: rund(p.ah, 1), co2: rund(m.co2), feuchte: rund(m.sitzRF),
+           leistung: p.leistung, strom: p.k2 ? [15.9, 15.9, 15.9] : [0, 0, 0], energie: rund(p.energie, 1),
+           statistik: {
+             aufheizMin: p.aufheizEnde,
+             aufheizRate: p.aufheizEnde ? rund((p.soll - p.startTemp) / Math.max(1, p.aufheizEnde), 1) : null,
+             energieAufheizen: rund(p.energieAufheizen, 1),
+             ueberschwingen: p.bereitMax === null ? null : rund(p.bereitMax - p.soll),
+             bereitMin: rund(p.bereitMin), bereitMax: rund(p.bereitMax),
+             einschaltquote: p.bereitZeit > 0 ? Math.round((100 * p.bereitAn) / p.bereitZeit) : null,
+             taktAn: rund(mittel(p.takte.an)), taktAus: rund(mittel(p.takte.aus)),
+             schaltspiele: p.schaltspiele, schaltspieleGesamt: SCHALTSPIELE_BISHER + p.schaltspiele,
+             kosten: rund((p.energie * p.preis) / 100, 2),
+           },
+           verlauf: verlaufVerdichten(p.verlauf), verlaufMin: p.verlauf.length,
+           stufe: p.stufe, stossRest: Math.ceil(p.stossRest), tuer: p.tuer, tuerOffenMin: Math.floor(p.tuerOffenMin), fuehler: p.fuehler,
+           co2Stufe1: p.co2Stufe1, co2Stufe2: p.co2Stufe2, probe: p.probe, stossDauer: p.stossDauer,
+           tuerWarnung: p.tuerWarnung, tuerAus: p.tuerAus, preis: p.preis, einstellungen: p.einstellungen,
+           hystOben: p.hystOben, hystUnten: p.hystUnten, lautstaerke: p.lautstaerke, tonart: p.tonart,
+           startSperre: !p.kette ? 'Sicherheitskette offen' : !regelOk(p) ? 'Regelfühler SHT40 fehlt' : '',
+           signal: { ...p.signal }, alarm,
+           meldungen: p.meldungen.map((x) => ({ ...x })), quittSeq: p.quittSeq };
+}
+
+function meldungSetzen(p, m) {
+  p.meldungen = p.meldungen.filter((x) => x.id !== m.id).concat([m]);
+}
+
+function mitternachtPruefen(p) {
+  const offen = p.meldungen.some((m) => m.id === 'mitternacht');
+  if (DialLogik.laeuft(p.zustand) && gekappt(p) && !p.abgelehnt) {
+    if (!offen) {
+      meldungSetzen(p, { id: 'mitternacht', art: 'frage', text: `Verlängern bis ca. ${uhr(p.zeit + geplanteMin(p))} Uhr?` });
+      signal(p, 'frage');
+      log('StampPLC: fragt nach, ob über ' + uhr(abschaltUhr(p)) + ' Uhr hinaus');
+    }
+  } else if (offen) p.meldungen = p.meldungen.filter((m) => m.id !== 'mitternacht');
+}
+
+function saunaabendEnde(p, grund, mitTon = true) {
+  p.zustand = 'trocknen'; p.trockenRest = 30; p.rest = 0; p.stossRest = 0;
+  p.meldungen = p.meldungen.filter((m) => m.id !== 'mitternacht' && m.id !== 'tuer');
+  if (mitTon) signal(p, 'ende');
+  log('StampPLC: ' + grund + ', Trocknungslauf');
+}
+
+function plcBefehl(p, b) {
+  p.quittSeq = b.seq;
+  const laeuft = DialLogik.laeuft(p.zustand);
+  if (EINSTELLUNGEN.includes(b.art) && p.einstellungen !== 'offen') { log('StampPLC lehnt ab: Einstellungen gesperrt'); return; }
+  switch (b.art) {
+    case 'start':
+      if (!p.kette) { log('StampPLC lehnt Start ab: Sicherheitskette offen'); return; }
+      if (!regelOk(p)) { log('StampPLC lehnt Start ab: Regelfühler SHT40 fehlt'); return; }
+      Object.assign(p, { zustand: 'aufheizen', rest: p.dauer, trockenRest: 0, verlauf: [], uhr: 0, energie: 0, energieAufheizen: null,
+        aufheizEnde: null, startTemp: regelwert(p), freigabe: false, abgelehnt: false, bereitMin: null, bereitMax: null,
+        bereitZeit: 0, bereitAn: 0, takte: { an: [], aus: [] }, schaltspiele: 0, seitSchalt: 99, tuerStumm: false });
+      p.meldungen = p.meldungen.filter((m) => m.id !== 'tuerAus' && m.id !== 'sht40');
+      log('StampPLC: Saunaabend gestartet, Saunazeit zählt ab Bereit');
+      mitternachtPruefen(p); break;
+    case 'stopp':
+      if (laeuft) saunaabendEnde(p, 'Saunaabend beendet', false);
+      else if (p.zustand === 'trocknen') { p.zustand = 'aus'; p.trockenRest = 0; log('StampPLC: Trocknungslauf abgebrochen'); }
+      break;
+    case 'soll': p.soll = b.wert; break;
+    case 'dauer': p.dauer = b.wert; p.abgelehnt = false; break;
+    case 'rest': p.rest = Math.min(360, b.wert); p.abgelehnt = false; mitternachtPruefen(p); break;
+    case 'fuehler': if (!laeuft) p.fuehler = b.wert; else log('StampPLC lehnt ab: heizt gerade'); break;
+    case 'co2Stufe1': p.co2Stufe1 = Math.min(b.wert, p.co2Stufe2 - 100); break;
+    case 'co2Stufe2': p.co2Stufe2 = Math.max(b.wert, p.co2Stufe1 + 100); break;
+    case 'probe': case 'stossDauer': case 'tuerWarnung': case 'preis': case 'hystOben': case 'hystUnten': case 'lautstaerke': case 'tonart': p[b.art] = b.wert; break;
+    case 'tuerAus': p.tuerAus = Math.max(b.wert, p.tuerWarnung + 1); break;
+    case 'abschalt': p.abschalt = b.wert; p.abgelehnt = false; mitternachtPruefen(p); break;
+    case 'stoss': p.stossRest = p.stossDauer; log('StampPLC: Stoßlüften ' + p.stossDauer + ' min, beide Lüfter'); break;
+    case 'entsperren': p.einstellungen = b.code === CODE ? 'offen' : 'falsch'; log('StampPLC: Code ' + (b.code === CODE ? 'richtig' : 'falsch')); break;
+    case 'sperren': p.einstellungen = 'gesperrt'; break;
+    case 'ablehnen':
+      if (b.id === 'mitternacht') {
+        p.abgelehnt = true; p.meldungen = p.meldungen.filter((x) => x.id !== 'mitternacht');
+        log('StampPLC: endet um ' + uhr(abschaltUhr(p)) + ' Uhr');
+      }
+      break;
+    case 'quittieren': {
+      const m = p.meldungen.find((x) => x.id === b.id);
+      if (!m) break;
+      if (m.id === 'mitternacht') {
+        p.freigabe = true; p.meldungen = p.meldungen.filter((x) => x.id !== 'mitternacht');
+        log('StampPLC: über ' + uhr(abschaltUhr(p)) + ' Uhr hinaus freigegeben'); break;
+      }
+      if (m.id === 'tuer') { p.tuerStumm = true; meldungSetzen(p, { ...m, art: 'hinweis' }); log('StampPLC: Tür-Warnton aus, Hinweis bleibt'); break; }
+      const ursacheBesteht = m.id === 'kette' && !p.kette;
+      if (ursacheBesteht && m.art === 'stoerung') {
+        meldungSetzen(p, { ...m, text: m.grundtext + ' – Ursache besteht noch.' });
+        log('StampPLC: Quittieren abgelehnt, Ursache besteht');
+      } else {
+        p.meldungen = p.meldungen.filter((x) => x.id !== b.id);
+        if (p.zustand === 'stoerung' && !p.meldungen.some((x) => x.art === 'stoerung')) { p.zustand = 'trocknen'; p.trockenRest = 30; }
+        log('StampPLC: Meldung „' + m.id + '“ gelöscht');
+      }
+      break;
+    }
+  }
+}
+
+function plcSchritt(p, min) {
+  if (min === 0) return;
+  if (DialLogik.laeuft(p.zustand) && !p.freigabe && bisAbschalt(p) <= min) {
+    p.zeit = (p.zeit + min) % 1440;
+    saunaabendEnde(p, 'Abschaltzeit ' + uhr(abschaltUhr(p)) + ' Uhr erreicht');
+  } else p.zeit = (p.zeit + min) % 1440;
+
+  // Tür
+  if (p.tuer === 'offen') p.tuerOffenMin += min; else { p.tuerOffenMin = 0; p.tuerStumm = false; }
+  if (DialLogik.laeuft(p.zustand) && p.tuer === 'offen') {
+    if (p.tuerOffenMin >= p.tuerAus) {
+      saunaabendEnde(p, 'Tür ' + p.tuerAus + ' min offen, Ofen aus');
+      meldungSetzen(p, { id: 'tuerAus', art: 'warnung', text: `Ofen aus: Die Tür war ${p.tuerAus} min offen.` });
+    } else if (p.tuerOffenMin >= p.tuerWarnung) {
+      const neu = !p.meldungen.some((m) => m.id === 'tuer');
+      meldungSetzen(p, { id: 'tuer', art: p.tuerStumm ? 'hinweis' : 'warnung',
+        text: `Tür seit ${Math.floor(p.tuerOffenMin)} min offen. Bitte schließen, sonst geht der Ofen nach ${p.tuerAus} min aus.` });
+      if (neu) log('StampPLC: Tür-Warnung');
+    }
+  }
+  if (p.tuer === 'zu') p.meldungen = p.meldungen.filter((m) => m.id !== 'tuer');
+  const laeuft = DialLogik.laeuft(p.zustand);
+
+  // Regelschütz K2: Zweipunkt mit Hysterese, Mindesttakt 5 min
+  const r = regelwert(p);
+  p.seitSchalt += min;
+  let k2 = p.k2;
+  if (!laeuft || !p.kette || r === null) k2 = false;
+  else if (p.zustand === 'aufheizen') k2 = true;
+  else if (p.k2 && r >= p.soll + p.hystOben && p.seitSchalt >= TAKT_MIN) k2 = false;
+  else if (!p.k2 && r <= p.soll - p.hystUnten && p.seitSchalt >= TAKT_MIN) k2 = true;
+  if (k2 !== p.k2) {
+    if (p.zustand === 'bereit' && p.bereitZeit >= p.seitSchalt) (p.k2 ? p.takte.an : p.takte.aus).push(p.seitSchalt);
+    if (k2) p.schaltspiele++;
+    p.k2 = k2; p.seitSchalt = 0;
+  }
+
+  p.ist += p.k2 ? 1.3 * min : -Math.max(0.05, (p.ist - 20) * 0.01) * min;
+  if (p.ist < 20) p.ist = 20;
+  p.leistung = p.k2 ? 11 : 0;
+  p.energie += (p.leistung * min) / 60;
+  if (p.zustand === 'aufheizen' && r !== null && regelwert(p) >= p.soll - p.hystUnten) {
+    p.zustand = 'bereit'; p.aufheizEnde = Math.round(p.uhr); p.energieAufheizen = p.energie;
+    signal(p, 'bereit');
+    log('StampPLC: Solltemperatur erreicht nach ' + p.aufheizEnde + ' min, Saunazeit läuft');
+  }
+  if (p.zustand === 'bereit') {
+    p.bereitZeit += min; if (p.k2) p.bereitAn += min;
+    const rw = regelwert(p);
+    p.bereitMax = p.bereitMax === null ? rw : Math.max(p.bereitMax, rw);
+    if (p.bereitZeit > 10) p.bereitMin = p.bereitMin === null ? rw : Math.min(p.bereitMin, rw);
+  }
+  if (laeuft || p.zustand === 'trocknen') {
+    const vorher = Math.floor(p.uhr);
+    p.uhr += min;
+    if (Math.floor(p.uhr) > vorher) p.verlauf.push(messwerte(p));
+  }
+  if (DialLogik.laeuft(p.zustand)) {
+    if (p.zustand === 'bereit') p.rest -= min;
+    p.co2 += (p.stufe === 0 ? 15 : p.stufe === 1 ? -5 : -40) * min;
+    p.ah = Math.max(6, p.ah + (p.stufe === 0 ? 0.15 : p.stufe === 1 ? 0.05 : -0.1) * min);
+    if (p.rest <= 0) saunaabendEnde(p, 'Saunazeit abgelaufen');
+  } else {
+    p.co2 += (450 - p.co2) * Math.min(1, 0.05 * min);
+  }
+  if (p.zustand === 'trocknen' || p.zustand === 'stoerung') {
+    p.trockenRest -= min; p.ah = Math.max(8, p.ah - 0.3 * min);
+    if (p.zustand === 'trocknen' && p.trockenRest <= 0) { p.zustand = 'aus'; p.trockenRest = 0; log('StampPLC: Trocknungslauf fertig'); }
+  }
+  const warStoss = p.stossRest > 0;
+  p.stossRest = Math.max(0, p.stossRest - min);
+  if (warStoss && p.stossRest === 0) log('StampPLC: Stoßlüften vorbei, Automatik übernimmt');
+  if (p.stossRest > 0 || p.zustand === 'trocknen' || p.zustand === 'stoerung') p.stufe = 2;
+  else if (p.zustand === 'aufheizen' || !DialLogik.laeuft(p.zustand)) p.stufe = 0;
+  else p.stufe = p.co2 > p.co2Stufe2 ? 2 : p.co2 > p.co2Stufe1 ? 1 : 0;
+  if (p.co2 > 2000 && !p.meldungen.some((m) => m.id === 'co2')) {
+    meldungSetzen(p, { id: 'co2', art: 'warnung', text: 'CO₂ hoch (' + Math.round(p.co2) + ' ppm). Lüftung läuft auf Stufe 2.' });
+    signal(p, 'warnung');
+  }
+  if (p.co2 < 1200) p.meldungen = p.meldungen.filter((m) => m.id !== 'co2');
+  mitternachtPruefen(p);
+}
+
+/* ============================================================
+   Seite (Hülle) – alles darunter ist wegwerfbar
+   ============================================================ */
+let dial = DialLogik.anfang();
+let plc = plcAnfang();
+let pause = false;
+let leise = false;
+let vorher = { plc: {}, dial: {} };
+const logZeilen = [];
+
+function log(text) { logZeilen.unshift(text); logZeilen.length = Math.min(logZeilen.length, 80); }
+
+/* ---------- Töne (Buzzer) ---------- */
+// [Hz, Sekunden, optional Ziel-Hz für einen Gleitton]; 0 Hz = Pause
+const TOENE = {
+  tick:     { name: 'Tick', wann: 'Drehen', von: 'Dial', bedien: true,
+              v: { A: [[2400, 0.012]], B: [[3200, 0.008]], C: [[1200, 0.012]] } },
+  klick:    { name: 'Klick', wann: 'Drücken oder Touch', von: 'Dial', bedien: true,
+              v: { A: [[1600, 0.035]], B: [[2000, 0.04, 1200]], C: [[1200, 0.025], [1800, 0.03]] } },
+  start:    { name: 'Start', wann: 'Halten erkannt, Saunaabend startet', von: 'Dial', bedien: true,
+              v: { A: [[880, 0.08], [1320, 0.12]], B: [[300, 0.25, 1200], [0, 0.03], [1600, 0.08]], C: [[523, 0.1], [659, 0.1], [784, 0.2]] } },
+  stopp:    { name: 'Stopp', wann: 'Halten erkannt, Saunaabend endet', von: 'Dial', bedien: true,
+              v: { A: [[1320, 0.08], [880, 0.12]], B: [[1200, 0.3, 250]], C: [[784, 0.1], [659, 0.1], [523, 0.2]] } },
+  nein:     { name: 'Geht nicht', wann: 'Start gesperrt, Halten ohne Wirkung', von: 'Dial', bedien: true,
+              v: { A: [[300, 0.15]], B: [[180, 0.08], [0, 0.04], [180, 0.12]], C: [[440, 0.1], [330, 0.2]] } },
+  bereit:   { name: 'Temperatur erreicht', wann: 'Bereit, Saunazeit läuft', von: 'StampPLC',
+              v: { A: [[660, 0.12], [880, 0.12], [1320, 0.25]],
+                   B: [[523, 0.06], [659, 0.06], [784, 0.06], [1047, 0.06], [1319, 0.06], [1568, 0.25]],
+                   C: [[659, 0.14], [784, 0.14], [0, 0.04], [784, 0.1], [1047, 0.45]] } },
+  ende:     { name: 'Saunaabend endet', wann: 'Saunazeit oder Abschaltzeit erreicht', von: 'StampPLC',
+              v: { A: [[1320, 0.15], [880, 0.15], [660, 0.3]], B: [[1400, 0.6, 180]], C: [[1047, 0.2], [784, 0.2], [659, 0.2], [523, 0.5]] } },
+  frage:    { name: 'Rückfrage', wann: 'Über 00:00 Uhr hinaus verlängern?', von: 'StampPLC',
+              v: { A: [[1000, 0.1], [0, 0.08], [1000, 0.1]], B: [[700, 0.1], [0, 0.03], [1000, 0.18, 1500]], C: [[523, 0.12], [659, 0.12], [587, 0.3, 700]] } },
+  warnung:  { name: 'Warnung', wann: 'CO₂ hoch, Fühler fehlt – einmal', von: 'StampPLC',
+              v: { A: [[1800, 0.15], [0, 0.1], [1800, 0.15]], B: [[1200, 0.1], [0, 0.05], [800, 0.2]], C: [[988, 0.12], [784, 0.12], [988, 0.12], [784, 0.2]] } },
+  tuer:     { name: 'Tür offen', wann: 'alle 4 s, bis quittiert oder Tür zu', von: 'StampPLC',
+              v: { A: [[2200, 0.12], [0, 0.08], [2200, 0.12], [0, 0.08], [2200, 0.12]],
+                   B: [[260, 0.05], [0, 0.09], [260, 0.05], [0, 0.3], [260, 0.05], [0, 0.09], [260, 0.05]],
+                   C: [[880, 0.3], [698, 0.55]] } },
+  stoerung: { name: 'Störung', wann: 'alle 4 s, bis quittiert', von: 'StampPLC',
+              v: { A: [[600, 0.3], [400, 0.3], [600, 0.3]], B: [[400, 0.25, 1000], [1000, 0.25, 400], [400, 0.25, 1000], [1000, 0.25, 400]],
+                   C: [[523, 0.2], [494, 0.2], [466, 0.2], [440, 0.6, 400]] } },
+};
+const VARIANTEN = { A: 'A nüchtern', B: 'B 8-Bit', C: 'C Melodie' };
+const LAUT = ['aus', 'leise', 'mittel', 'laut'];
+const TONARTEN = ['nüchtern', '8-Bit', 'Melodie'];
+const tonVariante = () => 'ABC'[dial.plc ? dial.plc.tonart : 0];
+let audio = null, letzterTon = 0;
+
+/** Spielt einen Ton; ohne Variante in der eingestellten Tonart, mit Variante als Hörprobe (immer laut). */
+function spiele(art, variante) {
+  const t = TOENE[art];
+  if (!t) return;
+  const probe = variante !== undefined;
+  const stufe = probe ? 3 : dial.plc ? dial.plc.lautstaerke : 2;
+  if (!probe && !t.bedien) log('♪ ' + t.name);
+  const anz = document.getElementById('tonanzeige');
+  anz.textContent = '♪ ' + t.name + (probe ? ' · ' + VARIANTEN[variante] : t.bedien && stufe === 0 ? ' (stumm)' : '');
+  clearTimeout(spiele.timer); spiele.timer = setTimeout(() => (anz.textContent = ''), 1500);
+  if ((!probe && !document.getElementById('toene').checked) || typeof AudioContext === 'undefined') return;
+  const lautheit = t.bedien ? [0, 0.012, 0.03, 0.06][stufe] : 0.09;
+  if (!lautheit) return;
+  audio = audio || new AudioContext();
+  let zeit = audio.currentTime + 0.01;
+  for (const [hz, dauer, bis] of t.v[variante || tonVariante()]) {
+    if (hz > 0) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(hz, zeit);
+      if (bis) o.frequency.linearRampToValueAtTime(bis, zeit + dauer);
+      g.gain.value = lautheit;
+      o.connect(g).connect(audio.destination); o.start(zeit); o.stop(zeit + dauer);
+    }
+    zeit += dauer;
+  }
+}
+
+/** Zeichnet die Tabelle des Tonlabors. */
+function tonlaborZeigen() {
+  const zeilen = Object.entries(TOENE).map(([k, t]) => `<tr><td><b>${t.name}</b><div class="klein">${t.wann}</div></td>
+    <td class="klein">${t.von}<br>${t.bedien ? 'Lautstärke einstellbar' : 'immer laut'}</td>
+    ${Object.keys(VARIANTEN).map((v) => `<td><button onclick="spiele('${k}','${v}')">▶</button></td>`).join('')}</tr>`).join('');
+  document.getElementById('tonlabor').innerHTML = `<table class="toene"><tr><th>Ereignis</th><th>von</th>
+    ${Object.values(VARIANTEN).map((n) => `<th>${n}</th>`).join('')}</tr>${zeilen}</table>`;
+}
+
+function d(ev) {
+  dial = DialLogik.reduce(dial, ev);
+  if (dial.notiz && !leise) log('Dial: ' + dial.notiz);
+  if (dial.ton.nr !== letzterTon) { letzterTon = dial.ton.nr; if (!leise) spiele(dial.ton.art, dial.ton.variante || undefined); }
+}
+
+function eingabe(typ, richtung) {
+  d({ typ, richtung });
+  zeichnen();
+}
+
+function abfrage(simMin, ms = 500) {
+  if (plc.busOk && dial.befehl && dial.befehl.seq > plc.quittSeq) plcBefehl(plc, dial.befehl);
+  plcSchritt(plc, simMin);
+  if (plc.busOk) d({ typ: 'master', register: plcRegister(plc) });
+  d({ typ: 'zeit', ms });
+}
+
+function vorspulen(min) {
+  leise = true;
+  for (let i = 0; i < min * 2 - 1; i++) abfrage(0.5);
+  leise = false;
+  abfrage(0.5);
+  log('— ' + min + ' min vorgespult —');
+  zeichnen();
+}
+
+function warteEcht(sekunden) {
+  for (let i = 0; i < sekunden * 2; i++) abfrage(0);
+  zeichnen();
+}
+
+const welt = {
+  bus() { plc.busOk = !plc.busOk; log(plc.busOk ? 'Welt: Bus wieder verbunden' : 'Welt: Bus getrennt'); zeichnen(); },
+  tuer() { plc.tuer = plc.tuer === 'zu' ? 'offen' : 'zu'; log('Welt: Tür ' + plc.tuer); zeichnen(); },
+  stb() {
+    plc.kette = !plc.kette;
+    if (!plc.kette) {
+      const grund = 'Sicherheitskette offen, Ofen aus. STB am Ofen prüfen und von Hand zurücksetzen.';
+      if (DialLogik.laeuft(plc.zustand)) { plc.zustand = 'stoerung'; plc.rest = 0; plc.trockenRest = 30; }
+      meldungSetzen(plc, { id: 'kette', art: 'stoerung', text: grund, grundtext: grund });
+      log('Welt: STB ausgelöst');
+    } else log('Welt: STB von Hand zurückgesetzt');
+    zeichnen();
+  },
+  co2() {
+    plc.co2 = 2400;
+    meldungSetzen(plc, { id: 'co2', art: 'warnung', text: 'CO₂ hoch (2400 ppm). Lüftung läuft auf Stufe 2.' });
+    signal(plc, 'warnung');
+    log('Welt: CO₂ steigt auf 2400 ppm'); zeichnen();
+  },
+  sht() {
+    plc.shtOk = !plc.shtOk;
+    if (!plc.shtOk) {
+      if (plc.fuehler === 'sht40' && DialLogik.laeuft(plc.zustand)) {
+        const grund = 'Regelfühler SHT40 antwortet nicht – Ofen aus. Zum Weitersaunieren in den Einstellungen Pt1000 wählen und neu starten.';
+        plc.zustand = 'stoerung'; plc.rest = 0; plc.trockenRest = 30;
+        meldungSetzen(plc, { id: 'sht40', art: 'stoerung', text: grund, grundtext: grund });
+      } else {
+        meldungSetzen(plc, { id: 'sht40', art: 'warnung', text: plc.fuehler === 'sht40'
+          ? 'SHT40 oberste Bank antwortet nicht. Starten nur mit Pt1000 als Regelfühler (Einstellungen).'
+          : 'SHT40 oberste Bank antwortet nicht. Geregelt wird weiter über den Pt1000.' });
+        signal(plc, 'warnung');
+      }
+    } else plc.meldungen = plc.meldungen.filter((m) => m.id !== 'sht40' || m.art === 'stoerung');
+    log(plc.shtOk ? 'Welt: SHT40 wieder da' : 'Welt: SHT40 fällt aus');
+    zeichnen();
+  },
+};
+
+/* ---------- Darstellung des runden Displays ---------- */
+const NAMEN = { aus: 'Aus', aufheizen: 'Aufheizen', bereit: 'Bereit', trocknen: 'Trocknungslauf', stoerung: 'Störung' };
+const MENUES = { einstellungen: 'Einstellungen', messwerte: 'Messwerte', statistik: 'Statistik' };
+const FUEHLER = { pt1000: 'Pt1000 über Ofen', sht40: 'SHT40 oberste Bank' };
+const hm = (min) => Math.floor(min / 60) + ':' + String(Math.round(min % 60)).padStart(2, '0') + ' h';
+const uhrText = (min) => uhr(min) + ' Uhr';
+const grad = (p) => (p.ist === null ? '–' : p.ist);
+const zahl = (v, n = 1) => (v === null ? '–' : v.toLocaleString('de-AT', { maximumFractionDigits: n }));
+
+// Seitenpunkte im Bogen oben, innerhalb des Fortschrittsbogens
+function punkteOben(anzahl, aktiv) {
+  const radius = 95, schritt = 12 / radius, start = -Math.PI / 2 - ((anzahl - 1) * schritt) / 2;
+  return Array.from({ length: anzahl }, (_, i) => {
+    const w = start + i * schritt;
+    return `<span class="punkt${i === aktiv ? ' an' : ''}" style="left:${(120 + radius * Math.cos(w)).toFixed(1)}px;top:${(120 + radius * Math.sin(w)).toFixed(1)}px"></span>`;
+  }).join('');
+}
+
+const FELDER = {
+  co2Stufe1:   { label: 'CO₂ ab hier Stufe 1', fmt: (v) => v, einheit: 'ppm' },
+  co2Stufe2:   { label: 'CO₂ ab hier Stufe 2', fmt: (v) => v, einheit: 'ppm' },
+  probe:       { label: 'CO₂-Probe alle', fmt: (v) => v, einheit: 'min' },
+  stossDauer:  { label: 'Stoßlüften dauert', fmt: (v) => v, einheit: 'min' },
+  abschalt:    { label: 'Spätestens aus um', fmt: (v) => uhrText((v + 720) % 1440), einheit: 'später nur nach Rückfrage' },
+  preis:       { label: 'Strompreis', fmt: (v) => v, einheit: 'ct/kWh' },
+  tuerWarnung: { label: 'Tür offen: Warnton nach', fmt: (v) => v, einheit: 'min' },
+  tuerAus:     { label: 'Tür offen: Ofen aus nach', fmt: (v) => v, einheit: 'min' },
+  hystOben:    { label: 'Ofen aus bei', fmt: (v) => '+' + zahl(v) + '°', einheit: 'über Soll' },
+  hystUnten:   { label: 'Ofen wieder ein bei', fmt: (v) => '−' + zahl(v) + '°', einheit: 'unter Soll · ab hier „Bereit“' },
+  tonart:      { label: 'Tonart', fmt: (v) => TONARTEN[v], einheit: 'für alle Töne · Drehen spielt Probe' },
+  lautstaerke: { label: 'Lautstärke Bedientöne', fmt: (v) => LAUT[v], einheit: 'Warnungen und Alarme immer laut' },
+};
+
+// Bogen von der linken bis zur rechten Oberkante der Taste, über oben herum.
+const BOGEN_ANFANG = 180 - Math.asin(66 / 112) * 180 / Math.PI;
+const BOGEN_WINKEL = 360 - 2 * (BOGEN_ANFANG - 90);
+function ring(anteil, farbe) {
+  const r = 112, u = 2 * Math.PI * r, a = Math.max(0, Math.min(1, anteil)), bogen = u * BOGEN_WINKEL / 360;
+  return `<svg class="ring" viewBox="0 0 240 240">
+    <circle cx="120" cy="120" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${bogen} ${u}" transform="rotate(${BOGEN_ANFANG} 120 120)"/>
+    <circle cx="120" cy="120" r="${r}" fill="none" stroke="${farbe}" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${bogen * a} ${u}" transform="rotate(${BOGEN_ANFANG} 120 120)"/></svg>`;
+}
+
+function diagramm(werte, soll, farbe) {
+  const b = 164, h = 52, gueltig = werte.filter((v) => v !== null);
+  if (gueltig.length < 2) return `<div class="achse" style="left:0;right:0;top:120px;text-align:center">noch kein Verlauf</div>`;
+  let min = Math.min(...gueltig, soll ?? Infinity), max = Math.max(...gueltig, soll ?? -Infinity);
+  if (max - min < 1) { max += 1; min -= 1; }
+  const x = (i) => (i / (werte.length - 1)) * b, y = (v) => h - ((v - min) / (max - min)) * h;
+  const punkte = werte.map((v, i) => (v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(' ');
+  const sollLinie = soll == null ? '' : `<line x1="0" x2="${b}" y1="${y(soll)}" y2="${y(soll)}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
+  return `<svg class="diagramm" width="${b}" height="${h}" viewBox="0 0 ${b} ${h}" style="overflow:visible">${sollLinie}
+    <polyline points="${punkte}" fill="none" stroke="${farbe}" stroke-width="2" stroke-linejoin="round"/></svg>
+    <div class="achse" style="left:4px;width:30px;text-align:right;top:96px">${Math.round(max)}</div>
+    <div class="achse" style="left:4px;width:30px;text-align:right;top:144px">${Math.round(min)}</div>`;
+}
+
+let haltAnteil = 0;
+const LUEFTER_FORM = [0, 120, 240].map((w) => `<path transform="rotate(${w})" d="M0 -1.5C3 -3 3.5 -9 0 -9.5C-3 -9.5 -3 -5 -1.5 -1Z"/>`).join('');
+// Negative Verzögerung hält die Phase, obwohl der Bildschirm alle 0,5 s neu aufgebaut wird.
+const phase = (s) => `animation-delay:-${(performance.now() % (s * 1000)) / 1000}s`;
+const luefter = (an, dauer) => `<svg class="luefter${dauer ? ' dreht' : ''}" style="${dauer ? 'animation-duration:' + dauer + 's;' + phase(dauer) : ''}" width="13" height="13" viewBox="-10 -10 20 20" fill="${an ? '#3cc' : '#555'}">${LUEFTER_FORM}<circle r="2"/></svg>`;
+const luefterAnzeige = (p, animiert) => {
+  const d = animiert ? (p.stufe === 2 ? 0.62 : 1.1) : 0;
+  return animiert ? luefter(p.stufe >= 1, p.stufe >= 1 && d) + luefter(p.stufe === 2, p.stufe === 2 && d)
+    : p.stufe === 0 ? luefter(false) : luefter(true) + (p.stufe === 2 ? luefter(true) : '');
+};
+const flamme = (an) => `<svg width="18" height="24" viewBox="-9 -13 18 25"><g class="${an ? 'flackert' : ''}" style="${an ? phase(0.7) : ''}"><path fill="${an ? '#e8742a' : '#555'}" d="M1 -13C5 -6 7 -2 7 4A7 7 0 0 1 -7 4C-7 -1 -3 -6 1 -13Z"/>${an ? '<path fill="#ffd24a" d="M1 -2C3 1 3.5 3 3.5 6A3.5 3.5 0 0 1 -3.5 6C-3.5 3 -1 1 1 -2Z"/>' : ''}</g></svg>`;
+const grossMitSymbolen = (grossHtml, p) => `<div class="grossZeile"><span class="symbol">${flamme(p.leistung > 0)}</span>${grossHtml}<span class="symbol luefterGross">${luefterAnzeige(p, true)}</span></div>`;
+const klima = (p) => `Feuchte ${p.feuchte === null ? '–' : p.feuchte} % · CO₂ ${p.co2} ppm`;
+
+const FARBEN = {
+  uebersicht: ['#000', '#3a3a3a'], start: ['#0c2814', '#1f7a3a'], soll: ['#2c1505', '#c25a12'],
+  dauer: ['#0a1a30', '#2366b8'], rest: ['#0a1a30', '#2366b8'], trocknen: ['#0a1a30', '#2366b8'],
+  lueftung: ['#052626', '#1a8a8a'], einstellungen: ['#1a1e24', '#56626e'], messwerte: ['#0f1c26', '#3f6f8f'],
+  statistik: ['#1e1b0a', '#8a7a2a'], menue_einstellungen: ['#1a1e24', '#56626e'], menue_messwerte: ['#0f1c26', '#3f6f8f'],
+  menue_statistik: ['#1e1b0a', '#8a7a2a'], stoerung: ['#7a1010', '#c42a2a'], warnung: ['#6e4a06', '#c48a12'], frage: ['#2a1240', '#8a44c8'], hinweis: ['#0a1a30', '#2f7ad8'],
+};
+
+function screenHtml() {
+  const s = dial, p = s.plc;
+  const taste = (text, farbe) => text ? `<div class="taste" style="background:${farbe}d0">${text}<div class="pfeil">▼</div></div>` : '';
+  if (!p) return { klasse: 'offline', html: `<div class="mitte"><div class="mittel">Startet …</div><div class="klein">wartet auf StampPLC</div></div>` };
+  if (!DialLogik.verbunden(s))
+    return { klasse: 'blink-warnung', html: `<div class="mitte"><div style="font-size:30px">⚠</div><div class="mittel">Keine Verbindung</div>
+      <div class="klein">Der Saunaabend läuft am Verteiler weiter.</div><div class="hint">seit ${Math.round(s.seitMaster / 1000)} s</div></div>` };
+  if (s.gedimmt)
+    return { klasse: 'dimm', html: `<div class="mitte" style="opacity:.35"><div class="mittel">${grad(p)} °C</div><div class="hint">Drehen oder Drücken weckt</div></div>` };
+
+  const liste = DialLogik.seiten(s);
+  const seite = liste[s.seite];
+  const startHalten = seite === 'start' && !s.menue && !DialLogik.laeuft(p.zustand);
+  const halte = haltAnteil > 0 ? ring(haltAnteil, startHalten ? '#4c4' : '#e33') : '';
+  const kopf = (text) => `<div class="kopf">${text}</div>`;
+
+  const m = DialLogik.offeneMeldung(s);
+  if (m && m.art === 'frage') {
+    const [bg, tf] = FARBEN.frage;
+    const warte = s.befehl && (s.befehl.art === 'quittieren' || s.befehl.art === 'ablehnen');
+    const abschalt = uhrText((p.abschalt + 720) % 1440);
+    return { bg, html: halte + kopf('Abschaltzeit') + `<div class="mitte"><div class="mittel" style="font-size:20px">Ende um ${abschalt}</div>
+      <div class="klein" style="color:#fff;font-size:13px">${m.text}</div>
+      <div class="hint" style="color:#ddd">${warte ? 'wird übernommen …' : 'Drehen: nein, Ende um ' + abschalt}</div></div>` + taste(warte ? '' : 'Verlängern', tf) };
+  }
+  if (m) {
+    const [bg, tf] = FARBEN[m.art];
+    const warte = s.befehl && s.befehl.art === 'quittieren';
+    return { klasse: m.art === 'stoerung' ? 'blink-stoerung' : 'blink-warnung', bg, html: halte + kopf(m.art === 'stoerung' ? '⚠ Störung' : 'Warnung') + `<div class="mitte">
+      <div style="font-size:14.5px;font-weight:600">${m.text}</div>${warte ? '<div class="hint" style="color:#fff">wird quittiert …</div>' : ''}</div>`
+      + taste(warte ? '' : m.id === 'tuer' ? 'Ton aus' : 'Quittieren', tf) };
+  }
+
+  const farbschluessel = s.menue ? 'menue_' + s.menue : seite;
+  const [bg, tf] = FARBEN[farbschluessel] || FARBEN.uebersicht;
+  const punkte = punkteOben(liste.length, s.seite);
+  const menueKopf = s.menue ? kopf(MENUES[s.menue]) : '';
+
+  if (s.pin) {
+    const anzeige = [0, 1, 2, 3].map((i) => i < s.pin.ziffern.length ? '•' : i === s.pin.ziffern.length ? `<span class="edit">${s.pin.aktuell}</span>` : '_').join(' ');
+    return { bg, html: halte + kopf('Einstellungen') + `<div class="mitte"><div class="label">Code</div><div class="gross" style="letter-spacing:4px">${anzeige}</div>
+      <div class="hint">Drehen: Ziffer wählen</div></div>` + taste(s.pin.ziffern.length === 3 ? 'OK' : 'Weiter', tf) };
+  }
+
+  let tastentext = '';
+  const gross = (text, edit) => `<div class="gross${edit ? ' edit' : ''}" style="${String(text).length > 6 ? 'font-size:38px' : ''}">${text}</div>`;
+  const wert = (feld, anzeige, fmt, zusatz = '') => {
+    const z = zusatz ? `<div class="klein">${zusatz}</div>` : '';
+    if (s.edit && s.edit.feld === feld) { tastentext = 'OK'; return gross(fmt(s.edit.wert), true) + z + `<div class="hint">Drehen: ändern</div>`; }
+    const wartet = s.befehl && s.befehl.art === feld;
+    tastentext = wartet ? '' : 'Ändern';
+    return gross(fmt(anzeige)) + z + (wartet ? '<div class="hint">wird übernommen …</div>' : '');
+  };
+  const tuerZeile = p.tuer === 'offen' ? `<div class="klein" style="color:${p.meldungen.some((x) => x.id === 'tuer' && x.art === 'hinweis') ? '#7ab4ff' : '#f88'}">Tür offen${p.tuerOffenMin ? ' · ' + p.tuerOffenMin + ' min' : ''}</div>` : '';
+
+  let inhalt = '', deko = '', kopfText = menueKopf;
+  switch (seite) {
+    case 'start':
+      kopfText = kopf(uhrText(p.uhrzeit));
+      inhalt = `<div class="label">${p.zustand === 'trocknen' ? 'Neuer Saunaabend' : 'Sauna aus'}</div>${grossMitSymbolen(gross(grad(p) + '°'), p)}
+        <div class="klein">${klima(p)}</div>
+        <div class="klein" style="color:#fff">${p.soll} °C · ${hm(p.dauer)}</div>${tuerZeile}
+        ${p.startSperre ? '<div class="hint" style="color:#f88">⛔ ' + p.startSperre + '</div>' : s.befehl && s.befehl.art === 'start' ? '<div class="hint">startet …</div>' : ''}`;
+      tastentext = p.startSperre || (s.befehl && s.befehl.art === 'start') ? '' : 'Start · halten'; break;
+    case 'uebersicht': {
+      const heizt = p.zustand === 'aufheizen';
+      kopfText = kopf(uhrText(p.uhrzeit));
+      deko = heizt ? ring((p.ist - 20) / Math.max(1, p.soll - 20), 'var(--akzent)') : ring(p.rest / Math.max(1, p.dauer), '#4c4');
+      const bis = p.ende === null ? '' : (heizt ? 'Ende ca. ' : 'bis ') + uhrText(p.ende);
+      inhalt = `<div class="label">${NAMEN[p.zustand]}</div>${grossMitSymbolen(gross(p.ist + '°'), p)}
+        <div class="klein">${klima(p)}</div>
+        <div class="klein" style="color:#fff">${heizt ? 'Soll ' + p.soll + ' °C' : 'noch ' + hm(p.rest)}</div>
+        ${tuerZeile || `<div class="klein">${bis}</div>`}`;
+      tastentext = 'Stopp · halten'; break;
+    }
+    case 'soll': inhalt = `<div class="label">Solltemperatur</div>` + wert('soll', p.soll, (v) => v + '°'); break;
+    case 'dauer': case 'rest': {
+      const v = s.edit && s.edit.feld === seite ? s.edit.wert : seite === 'dauer' ? p.dauer : p.rest;
+      const ende = p.zustand === 'aus' || (s.edit && s.edit.feld === seite) || p.ende === null ? p.uhrzeit + p.aufheizRestMin + v : p.ende;
+      const titel = seite === 'rest' && p.zustand === 'bereit' ? 'Restzeit' : 'Saunazeit ab Bereit';
+      inhalt = `<div class="label">${titel}</div>` + wert(seite, seite === 'dauer' ? p.dauer : p.rest, hm, 'Ende ca. ' + uhrText(ende)); break;
+    }
+    case 'lueftung': {
+      const wartet = s.befehl && s.befehl.art === 'stoss';
+      if (p.stossRest > 0) deko = ring(p.stossRest / Math.max(1, p.stossDauer), '#3cc');
+      inhalt = `<div class="label">Lüftung</div>${gross(p.stufe)}<div class="klein">${['aus', 'ein Lüfter', 'beide Lüfter'][p.stufe]}</div>
+        ${wartet ? '<div class="hint">wird übernommen …</div>' : p.stossRest > 0
+          ? `<div class="klein" style="color:#fff">Stoßlüften noch ${p.stossRest} min</div><div class="klein">bis ${uhrText(p.uhrzeit + p.stossRest)}</div>` : ''}`;
+      tastentext = wartet ? '' : p.stossRest > 0 ? 'Neu starten' : 'Stoßlüften'; break;
+    }
+    case 'messwerte': case 'statistik': case 'einstellungen': {
+      const icon = { messwerte: '📈', statistik: '📊', einstellungen: '⚙' }[seite];
+      inhalt = `<div style="font-size:30px">${icon}</div><div class="mittel">${MENUES[seite]}</div>`;
+      tastentext = seite === 'einstellungen' && p.einstellungen !== 'offen' ? 'Code' : 'Öffnen'; break;
+    }
+    case 'code':
+      if (p.einstellungen === 'falsch') { inhalt = `<div class="mittel" style="color:#f88">Code falsch</div>`; tastentext = 'Zurück'; }
+      else inhalt = `<div class="mittel">Code wird geprüft …</div>`;
+      break;
+    case 'fuehler': {
+      const gesperrt = DialLogik.laeuft(p.zustand);
+      if (s.edit && s.edit.feld === 'fuehler') {
+        inhalt = `<div class="label">Regelfühler</div><div class="mittel edit">${FUEHLER[s.edit.wert]}</div><div class="hint">Drehen: wechseln</div>`;
+        tastentext = 'OK';
+      } else {
+        const wartet = s.befehl && s.befehl.art === 'fuehler';
+        inhalt = `<div class="label">Regelfühler</div><div class="mittel">${FUEHLER[p.fuehler]}</div>
+          <div class="hint">${gesperrt ? '🔒 nur ohne Heizen' : wartet ? 'wird übernommen …' : 'Nach dem Wechsel Soll prüfen: Der Pt1000 misst etwa 20 °C mehr.'}</div>`;
+        tastentext = gesperrt || wartet ? '' : 'Ändern';
+      }
+      break;
+    }
+    case 'co2Stufe1': case 'co2Stufe2': case 'probe': case 'stossDauer': case 'abschalt': case 'tuerWarnung': case 'tuerAus': case 'preis':
+    case 'hystOben': case 'hystUnten': case 'lautstaerke': case 'tonart': {
+      const f = FELDER[seite];
+      inhalt = `<div class="label">${f.label}</div>` + wert(seite, p[seite], f.fmt, f.einheit); break;
+    }
+    case 'zurueck':
+      inhalt = `<div class="mittel">Zurück</div>${s.menue === 'einstellungen' ? '<div class="hint">sperrt die Einstellungen wieder</div>' : ''}`;
+      tastentext = 'Zurück'; break;
+    case 'trocknen':
+      inhalt = `<div class="label">Trocknungslauf</div>${gross(Math.max(0, p.trockenRest) + '′')}
+        <div class="klein">${grad(p)} °C</div><div class="klein">${klima(p)}</div>`; tastentext = 'Stopp · halten'; break;
+    case 'stoerung':
+      inhalt = `<div class="label">Störung</div><div class="mittel">Ofen aus</div><div class="klein">Ofen ${zahl(p.ofen, 0)} °C</div><div class="klein">${klima(p)}</div>`; break;
+
+    case 'm_ofen': case 'm_sitz': case 'm_sitzRF': case 'm_boden': case 'm_bodenRF': case 'm_co2': case 'm_leistung': {
+      const t = (v, e) => (v === null ? '–' : zahl(v) + ' ' + e);
+      const M = {
+        m_ofen:     ['Temperatur über Ofen', t(p.ofen, '°C'), 'ofen', p.soll, '#e8742a', 'Pt1000 am EBYTE MA01', p.fuehler === 'pt1000' ? 'Regelfühler · Linie = Soll' : 'Linie = Soll'],
+        m_sitz:     ['Temperatur oberste Bank', t(p.sitz, '°C'), 'sitz', p.soll, '#e8a02a', 'SHT40 im XY-MD04', p.fuehler === 'sht40' ? 'Regelfühler · Linie = Soll' : 'Linie = Soll'],
+        m_sitzRF:   ['Feuchte oberste Bank', t(p.sitzRF, '%'), 'sitzRF', null, '#4aa8e8', 'SHT40 im XY-MD04', p.sitzAF === null ? '' : 'absolut ' + zahl(p.sitzAF) + ' g/m³'],
+        m_boden:    ['Temperatur Boden', t(p.boden, '°C'), 'boden', null, '#c8a070', 'SenseCAP S-CO2-03', 'Fühler max. 50 °C'],
+        m_bodenRF:  ['Feuchte Boden', t(p.bodenRF, '%'), 'bodenRF', null, '#6ac0e8', 'SenseCAP S-CO2-03', 'absolut ' + zahl(p.bodenAF) + ' g/m³'],
+        m_co2:      ['CO₂ Boden', t(p.co2, 'ppm'), 'co2', p.co2Stufe1, '#8ad06a', 'SenseCAP S-CO2-03', 'Linie = Schwelle Stufe 1'],
+        m_leistung: ['Ofenleistung', t(p.leistung, 'kW'), 'leistung', null, '#e85a5a', 'Energiezähler XTM024SD',
+                     p.strom.map((x) => zahl(x)).join(' / ') + ' A · ' + zahl(p.energie) + ' kWh'],
+      }[seite];
+      return { bg, html: halte + menueKopf + `
+        <div style="position:absolute;top:50px;left:0;right:0;text-align:center"><div class="label" style="margin-bottom:0">${M[0]}</div><div class="mittel">${M[1]}</div></div>
+        ${diagramm(p.verlauf.map((v) => v[M[2]]), M[3], M[4])}
+        <div class="achse" style="left:38px;top:155px">Start</div><div class="achse" style="right:38px;top:155px">jetzt · ${p.verlaufMin ? hm(p.verlaufMin) : '–'}</div>
+        <div style="position:absolute;top:172px;left:40px;right:40px;text-align:center;font-size:10px;color:#aaa;line-height:1.35">${M[5]}<br>${M[6]}</div>`
+        + punkte };
+    }
+    case 's_aufheizen': case 's_halten': case 's_quote': case 's_takt': case 's_schaltspiele': case 's_energie': {
+      const st = p.statistik;
+      const zeile = (k, v) => `<div style="display:flex;justify-content:space-between;width:150px;margin:3px auto"><span style="color:#bbb;font-size:14px">${k}</span><b style="font-size:20px">${v}</b></div>`;
+      const einfach = (label, wertText, unter, erkl = '') => `<div class="label">${label}</div>${gross(wertText)}<div class="klein">${unter}</div>${erkl ? `<div class="hint" style="max-width:170px">${erkl}</div>` : ''}`;
+      const quoteKw = st.einschaltquote === null ? null : (st.einschaltquote * 11) / 100;
+      const inhaltS = {
+        s_aufheizen: einfach('Aufheizzeit', st.aufheizMin === null ? (p.zustand === 'aufheizen' ? 'läuft' : '–') : hm(st.aufheizMin),
+                             st.aufheizRate === null ? '' : zahl(st.aufheizRate) + ' °C/min · ' + zahl(st.energieAufheizen) + ' kWh'),
+        s_halten:    einfach('Temperaturband', st.bereitMin === null ? '–' : st.bereitMin + '–' + st.bereitMax + '°',
+                             st.ueberschwingen === null ? '' : 'Überschwingen ' + (st.ueberschwingen >= 0 ? '+' : '') + st.ueberschwingen + ' °C'),
+        s_quote:     einfach('Wärmebedarf', quoteKw === null ? '–' : zahl(quoteKw) + ' kW',
+                             st.einschaltquote === null ? '' : 'Ofen ' + st.einschaltquote + ' % der Zeit an',
+                             'Verlust der Kabine beim Halten'),
+        s_takt:      `<div class="label">Ofen-Takt</div>${zeile('an', st.taktAn === null ? '–' : 'je ' + st.taktAn + ' min')}${zeile('aus', st.taktAus === null ? '–' : 'je ' + st.taktAus + ' min')}
+                      <div class="hint" style="max-width:170px">je Schaltung im Mittel, beim Halten</div>`,
+        s_schaltspiele: `<div class="label">Schaltspiele K2</div>${zeile('heute', st.schaltspiele)}${zeile('gesamt', st.schaltspieleGesamt.toLocaleString('de-AT'))}`,
+        s_energie:   einfach('Energie', zahl(p.energie) + ' kWh', '≈ ' + zahl(st.kosten, 2) + ' € bei ' + p.preis + ' ct/kWh'),
+      }[seite];
+      return { bg, html: halte + menueKopf + `<div class="mitte unterkopf">${inhaltS}</div>` + punkte };
+    }
+  }
+  return { bg, html: deko + halte + kopfText + `<div class="mitte${s.menue ? ' unterkopf' : ''}">${inhalt}</div>` + punkte + taste(tastentext, tf) };
+}
+
+/* ---------- Zustandstabellen ---------- */
+function tabelle(id, zeilen, alt) {
+  document.getElementById(id).innerHTML = zeilen.map(([k, v]) => {
+    const neu = alt[k] !== undefined && alt[k] !== v;
+    return `<tr><td>${k}</td><td class="${neu ? 'neu' : ''}">${v}</td></tr>`;
+  }).join('');
+  zeilen.forEach(([k, v]) => (alt[k] = v));
+}
+
+function zeichnen() {
+  const sc = screenHtml();
+  const el = document.getElementById('screen');
+  el.className = 'screen ' + (sc.klasse || '');
+  el.style.background = sc.bg || '';
+  el.innerHTML = sc.html;
+
+  const r = dial.plc;
+  const plcZeilen = r ? [
+    ['Zustand', NAMEN[r.zustand]], ['Uhrzeit', uhrText(r.uhrzeit)],
+    ['Ende', r.ende === null ? '–' : uhrText(r.ende) + (r.endeGeschaetzt ? ' (geschätzt)' : '') + (r.gekappt ? ' · Abschaltzeit' : '') + (r.freigabe ? ' · verlängert' : '')],
+    ['Regelwert / Soll', (r.ist ?? '–') + ' / ' + r.soll + ' °C (' + FUEHLER[r.fuehler] + ')'],
+    ['Saunazeit / Rest', hm(r.dauer) + ' / ' + hm(r.rest)], ['Trocknen noch', r.trockenRest + ' min'],
+    ['Temperatur Ofen / Bank / Boden', r.ofen + ' / ' + (r.sitz ?? '–') + ' / ' + r.boden + ' °C'],
+    ['Feuchte Bank / Boden', (r.sitzRF ?? '–') + ' / ' + r.bodenRF + ' % (' + r.bodenAF + ' g/m³)'], ['CO₂', r.co2 + ' ppm'],
+    ['Ofenleistung', r.leistung + ' kW · ' + r.energie + ' kWh'],
+    ['Lüftungsstufe', r.stufe + (r.stossRest > 0 ? ' (Stoßlüften, noch ' + r.stossRest + ' min)' : '')],
+    ['Tür', r.tuer + (r.tuer === 'offen' ? ' seit ' + r.tuerOffenMin + ' min' : '')],
+    ['Meldungen', r.meldungen.map((m) => m.art + ': ' + m.id).join(', ') || 'keine'],
+    ['Signal / Dauerton', (r.signal.art || '–') + ' Nr. ' + r.signal.seq + ' / ' + (r.alarm || '–')],
+    ['Einstellungen', r.einstellungen + ' · CO₂ ' + r.co2Stufe1 + '/' + r.co2Stufe2 + ' · Probe ' + r.probe + ' min · Stoß ' + r.stossDauer
+      + ' min · aus ' + uhr((r.abschalt + 720) % 1440) + ' Uhr · Tür ' + r.tuerWarnung + '/' + r.tuerAus + ' min · ' + r.preis + ' ct/kWh'
+      + ' · Hysterese +' + r.hystOben + '/−' + r.hystUnten + ' °C · Bedientöne ' + LAUT[r.lautstaerke] + ' · Tonart ' + TONARTEN[r.tonart]],
+    ['Verlauf', r.verlaufMin + ' Minutenwerte, ' + r.verlauf.length + ' Punkte'],
+    ['Quittiert bis Nr.', r.quittSeq],
+  ] : [['–', 'noch nichts empfangen']];
+  tabelle('t-plc', plcZeilen, vorher.plc);
+
+  const liste = DialLogik.seiten(dial);
+  tabelle('t-dial', [
+    ['Verbindung', DialLogik.verbunden(dial) ? 'ja' : 'nein (' + Math.round(dial.seitMaster / 1000) + ' s ohne Abfrage)'],
+    ['Menü / Seite', (dial.menue ? MENUES[dial.menue] : 'Hauptring') + ' · ' + (liste[dial.seite] || '–') + ' (' + (dial.seite + 1) + '/' + liste.length + ')'],
+    ['Einstellen', dial.edit ? dial.edit.feld + ' → ' + dial.edit.wert : '–'],
+    ['Code-Eingabe', dial.pin ? dial.pin.ziffern.length + ' von 4 Ziffern' : '–'],
+    ['Ohne Eingabe seit', Math.round(dial.ruhe / 1000) + ' s'],
+    ['Letzter Ton', dial.ton.art ? TOENE[dial.ton.art].name + ' (' + VARIANTEN[dial.ton.variante || tonVariante()] + ')' : '–'],
+    ['Gedimmt', dial.gedimmt ? 'ja' : 'nein'],
+  ], vorher.dial);
+  const b = dial.befehl;
+  tabelle('t-befehl', [
+    ['Offener Befehl', b ? b.art + (b.wert !== undefined ? ' = ' + b.wert : '') + (b.id ? ' ' + b.id : '') + (b.code ? ' ****' : '') : 'keiner'],
+    ['Befehl Nr.', b ? b.seq : dial.seq],
+  ], vorher.dial);
+
+  document.getElementById('log').innerHTML = logZeilen.map((z) => `<div>${z}</div>`).join('');
+  document.getElementById('b-bus').textContent = plc.busOk ? 'Bus trennen' : 'Bus verbinden';
+  document.getElementById('b-tuer').textContent = plc.tuer === 'zu' ? 'Tür öffnen' : 'Tür schließen';
+  document.getElementById('b-stb').textContent = plc.kette ? 'STB löst aus' : 'STB zurücksetzen';
+  document.getElementById('b-pause').textContent = pause ? 'Saunazeit läuft weiter' : 'Saunazeit anhalten';
+  document.getElementById('b-pause').className = pause ? 'an' : '';
+}
+
+/* ---------- Eingabegeräte (Klick und Touch wirken gleich) ---------- */
+const screen = document.getElementById('screen');
+let haltTimer = null, haltStart = 0, gehalten = false;
+screen.addEventListener('pointerdown', () => {
+  haltStart = Date.now(); gehalten = false;
+  haltTimer = setInterval(() => {
+    haltAnteil = (Date.now() - haltStart) / 2000;
+    if (haltAnteil >= 1) { clearInterval(haltTimer); haltTimer = null; haltAnteil = 0; gehalten = true; eingabe('halten'); }
+    else zeichnen();
+  }, 50);
+});
+const loslassen = () => {
+  if (!haltTimer) return;
+  clearInterval(haltTimer); haltTimer = null; haltAnteil = 0;
+  if (!gehalten) eingabe('druecken');
+};
+screen.addEventListener('pointerup', loslassen);
+screen.addEventListener('pointerleave', () => { if (haltTimer) { clearInterval(haltTimer); haltTimer = null; haltAnteil = 0; zeichnen(); } });
+document.getElementById('gehaeuse').addEventListener('wheel', (e) => { e.preventDefault(); eingabe('drehen', e.deltaY > 0 ? 1 : -1); }, { passive: false });
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'BUTTON' && e.key === ' ') return;
+  if (e.key === 'ArrowRight') eingabe('drehen', 1);
+  else if (e.key === 'ArrowLeft') eingabe('drehen', -1);
+  else if (e.key === ' ') { e.preventDefault(); eingabe('druecken'); }
+  else if (e.key === 'h' || e.key === 'H') eingabe('halten');
+});
+
+setInterval(() => { if (pause) abfrage(0, 0); else abfrage(0.5); zeichnen(); }, 500);
+
+/* ---------- Geführte Abläufe ---------- */
+function neuStart(vorbereiten) {
+  dial = DialLogik.anfang(); plc = plcAnfang(); logZeilen.length = 0; vorher = { plc: {}, dial: {} }; letzterTon = 0;
+  if (vorbereiten) vorbereiten(plc);
+  abfrage(0, 0); abfrage(0, 0);
+  log('— Ablauf zurückgesetzt —');
+}
+const dreh = (r, mal = 1) => () => { for (let i = 0; i < mal; i++) eingabe('drehen', r); };
+const drueck = () => eingabe('druecken');
+const halt = () => eingabe('halten');
+const code = (ziffern) => () => { for (const z of ziffern) { dreh(1, z)(); drueck(); } };
+const abwarten = () => warteEcht(0.5);
+const laeuftSchon = (p) => { p.zustand = 'bereit'; p.ist = 103; p.soll = 80; p.rest = 120; p.aufheizEnde = 45; p.energieAufheizen = 8.3; };
+
+const SZENARIEN = [
+  { titel: 'Starten', text: 'Solltemperatur auf 85 °C, mit 2 s Halten starten, aufheizen lassen. Nach 8 s ohne Eingabe springt der Dial zurück zur Übersicht.',
+    schritte: [
+      ['Auf „Solltemperatur“ drehen', dreh(1)], ['Drücken: ändern', drueck], ['Einmal nach rechts: 85 °C', dreh(1)],
+      ['Drücken: OK (achte auf „wird übernommen …“)', drueck], ['Zurück auf die Startseite drehen', dreh(-1)],
+      ['Kurz drücken – startet nicht', drueck], ['2 s halten: starten', halt],
+      ['20 min vorspulen – Saunazeit steht noch bei 3:00 h', () => vorspulen(20)], ['Auf „Saunazeit ab Bereit“ drehen (2× rechts)', dreh(1, 2)],
+      ['10 s nichts tun – zurück zur Übersicht', () => warteEcht(10)], ['+1 h vorspulen – Ton bei Bereit', () => vorspulen(60)],
+    ] },
+  { titel: 'Nachstellen', text: 'Saunaabend läuft. Restzeit verlängern, Stoßlüften auslösen (beide Lüfter, ablaufender Bogen) und mit Halten beenden.',
+    vorbereiten: laeuftSchon,
+    schritte: [
+      ['Auf „Restzeit“ drehen (2× rechts)', dreh(1, 2)], ['Drücken: ändern', drueck],
+      ['Zwei Schritte rechts (+30 min)', dreh(1, 2)], ['Drücken: OK', drueck],
+      ['Auf „Lüftung“ drehen', dreh(1)], ['Drücken: Stoßlüften', drueck],
+      ['3 min vorspulen – Bogen läuft ab', () => vorspulen(3)], ['8 min vorspulen – Automatik übernimmt wieder', () => vorspulen(8)],
+      ['2 s halten: Saunaabend beenden', halt],
+    ] },
+  { titel: 'Über 00:00 Uhr', text: 'Es ist 22:30 Uhr, Saunazeit 3 h. Mit Aufheizen ginge das bis nach 02:00 Uhr. Eigener Bildschirm mit Rückfrage; ohne „Verlängern“ endet der Abend um 00:00 Uhr.',
+    vorbereiten: (p) => { p.zeit = 22 * 60 + 30; },
+    schritte: [
+      ['Auf „Saunazeit“ drehen (2× rechts) – Ende als Uhrzeit', dreh(1, 2)], ['Zurück auf die Startseite', dreh(-1, 2)],
+      ['2 s halten: starten – Rückfrage erscheint', halt], ['Drehen: nein, Ende um 00:00 Uhr', dreh(1)],
+      ['Abfrage abwarten – Übersicht zeigt „Ende ca. 00:00 Uhr“', abwarten],
+      ['Auf „Saunazeit“ drehen und +15 min einstellen', () => { dreh(1, 2)(); drueck(); dreh(1)(); drueck(); }],
+      ['Abfrage abwarten – Rückfrage kommt wieder', abwarten], ['Drücken: verlängern', drueck],
+      ['2 h vorspulen – läuft über Mitternacht weiter', () => vorspulen(120)],
+    ] },
+  { titel: 'Ende 00:00 Uhr', text: 'Es ist 23:00 Uhr. Die Rückfrage wird mit Nein beantwortet, um 00:00 Uhr beginnt der Trocknungslauf.',
+    vorbereiten: (p) => { p.zeit = 23 * 60; },
+    schritte: [['2 s halten: starten', halt], ['Abfrage abwarten', abwarten], ['Drehen: nein', dreh(1)], ['70 min vorspulen', () => vorspulen(70)]] },
+  { titel: 'Tür offen', text: 'Start mit offener Tür ist erlaubt. Nach 2 min kommt der Warnton, Quittieren stellt ihn ab, der Hinweis bleibt auf der Übersicht.',
+    schritte: [
+      ['Welt: Tür öffnen', () => welt.tuer()], ['Abfrage abwarten – Startseite zeigt „Tür offen“', abwarten],
+      ['2 s halten: starten', halt], ['2 min vorspulen – Warnton und Meldung', () => vorspulen(2)],
+      ['Drücken: Ton aus', drueck], ['3 min vorspulen – kein Ton, Hinweis bleibt', () => vorspulen(3)], ['Welt: Tür schließen', () => welt.tuer()],
+    ] },
+  { titel: 'Tür zu lange offen', text: 'Nach dem Saunagang bleibt die Tür offen. Nach 2 min Warnton (alle 4 s), nach 10 min geht der Ofen aus.',
+    vorbereiten: laeuftSchon,
+    schritte: [
+      ['Welt: Tür öffnen', () => welt.tuer()], ['2 min vorspulen – Warnton', () => vorspulen(2)],
+      ['5 s warten – Ton wiederholt sich', () => warteEcht(5)], ['8 min vorspulen – Ofen aus', () => vorspulen(8)],
+      ['Drücken: quittieren', drueck], ['Welt: Tür schließen', () => welt.tuer()],
+    ] },
+  { titel: 'Messwerte', text: 'Saunaabend starten, 2 h vorspulen, dann alle Fühler mit Verlauf ansehen.',
+    schritte: [
+      ['2 s halten: starten', halt], ['2 h vorspulen', () => vorspulen(120)], ['Auf „Messwerte“ drehen (4× rechts)', dreh(1, 4)], ['Drücken: öffnen', drueck],
+      ['Weiter: Temperatur oberste Bank', dreh(1)], ['Weiter: Feuchte oberste Bank', dreh(1)], ['Weiter: Temperatur Boden', dreh(1)],
+      ['Weiter: Feuchte Boden', dreh(1)], ['Weiter: CO₂', dreh(1)], ['Weiter: Ofenleistung', dreh(1)],
+      ['Weiter auf „Zurück“ und drücken', () => { dreh(1)(); drueck(); }],
+    ] },
+  { titel: 'Statistik', text: 'Saunaabend starten, 2 h vorspulen, dann die Statistik Seite für Seite.',
+    schritte: [
+      ['2 s halten: starten', halt], ['2 h vorspulen', () => vorspulen(120)], ['Auf „Statistik“ drehen (5× rechts)', dreh(1, 5)], ['Drücken: öffnen', drueck],
+      ['Weiter: Temperaturband', dreh(1)], ['Weiter: Wärmebedarf', dreh(1)], ['Weiter: Ofen-Takt', dreh(1)],
+      ['Weiter: Schaltspiele', dreh(1)], ['Weiter: Energie', dreh(1)], ['Weiter auf „Zurück“ und drücken', () => { dreh(1)(); drueck(); }],
+    ] },
+  { titel: 'Einstellungen', text: 'Erst ein falscher Code, dann 1234. Regelfühler auf Pt1000, Hysterese oben auf 1,5 °C, CO₂-Schwelle ändern, Lautstärke leise, Tonart 8-Bit.',
+    schritte: [
+      ['Auf „Einstellungen“ drehen (1× links)', dreh(-1)], ['Drücken: Code', drueck],
+      ['Falschen Code 0000 eingeben', code([0, 0, 0, 0])], ['Drücken: zurück', drueck],
+      ['Wieder auf „Einstellungen“ und drücken', () => { dreh(-1)(); drueck(); }], ['Code 1234 eingeben', code([1, 2, 3, 4])],
+      ['Drücken, drehen: Pt1000, OK', () => { drueck(); dreh(1)(); drueck(); }],
+      ['Rechts: Ofen aus bei Soll +1°', dreh(1)], ['Drücken, 1× rechts (+1,5°), OK', () => { drueck(); dreh(1)(); drueck(); }],
+      ['Rechts: Ofen wieder ein bei Soll −2°', dreh(1)], ['Rechts auf „CO₂ ab hier Stufe 1“', dreh(1)], ['Drücken, 2× rechts (1200 ppm), OK', () => { drueck(); dreh(1, 2)(); drueck(); }],
+      ['Weiter: Stufe 2, Probe, Stoßlüften', dreh(1, 3)], ['Weiter: Abschaltzeit', dreh(1)], ['Weiter: Tür Warnton', dreh(1)], ['Weiter: Tür Ofen aus', dreh(1)], ['Weiter: Strompreis', dreh(1)],
+      ['Weiter: Lautstärke Bedientöne', dreh(1)], ['Drücken, 1× links (leise), OK', () => { drueck(); dreh(-1)(); drueck(); }],
+      ['Weiter: Tonart', dreh(1)], ['Drücken, 1× rechts – Hörprobe 8-Bit, OK', () => { drueck(); dreh(1)(); drueck(); }],
+      ['Weiter auf „Zurück“ und drücken', () => { dreh(1)(); drueck(); }],
+    ] },
+  { titel: 'STB löst aus', text: 'Die Sicherheitskette öffnet. Störungston alle 4 s. Quittieren geht erst, wenn der STB von Hand zurückgesetzt ist.',
+    vorbereiten: laeuftSchon,
+    schritte: [
+      ['Welt: STB löst aus', () => welt.stb()], ['Abfrage abwarten', abwarten],
+      ['Drücken: quittieren – Ursache besteht noch', drueck], ['Drehen – nichts passiert', dreh(1)],
+      ['Welt: STB von Hand zurücksetzen', () => welt.stb()], ['Drücken: quittieren – jetzt klappt es', drueck],
+      ['Kurz warten: Trocknungslauf', () => vorspulen(1)],
+    ] },
+  { titel: 'Busausfall', text: 'Die RS485-Leitung fällt aus. Der Dial zeigt nach 3 s „Keine Verbindung“, der StampPLC macht weiter.',
+    vorbereiten: (p) => { p.zustand = 'aufheizen'; p.ist = 55; p.rest = 120; },
+    schritte: [
+      ['Welt: Bus trennen', () => welt.bus()], ['4 s warten', () => warteEcht(4)],
+      ['Drücken – wird ignoriert', drueck], ['30 min vorspulen', () => vorspulen(30)],
+      ['Welt: Bus wieder verbinden', () => welt.bus()], ['Abfrage abwarten', abwarten],
+    ] },
+  { titel: 'SHT40 fällt aus', text: 'Der Regelfühler SHT40 fällt während des Saunaabends aus: Störung (rot blinkend), Ofen aus. Weiter nur von Hand: Pt1000 wählen, Soll anpassen, neu starten.',
+    vorbereiten: laeuftSchon,
+    schritte: [
+      ['Welt: SHT40 fällt aus – Störungston, Ofen aus', () => welt.sht()], ['Abfrage abwarten', abwarten],
+      ['Drücken: quittieren – Trocknungslauf', drueck], ['Rechts auf die Startseite', dreh(1)],
+      ['2 s halten – Start gesperrt, Ton „Geht nicht“', halt], ['Auf „Einstellungen“ drehen (5× rechts)', dreh(1, 5)],
+      ['Drücken: Code', drueck], ['Code 1234 eingeben', code([1, 2, 3, 4])],
+      ['Drücken, drehen: Pt1000, OK', () => { drueck(); dreh(1)(); drueck(); }],
+      ['Links auf „Zurück“ und drücken', () => { dreh(-1)(); drueck(); }],
+      ['Soll von Hand auf 100 °C (Pt1000 misst mehr)', () => { dreh(1, 2)(); drueck(); dreh(1, 4)(); drueck(); }],
+      ['Zurück auf die Startseite', dreh(-1)], ['2 s halten: starten – regelt über den Pt1000', halt], ['10 min vorspulen', () => vorspulen(10)],
+    ] },
+  { titel: 'Warnungen', text: 'Regelfühler ist hier der Pt1000. CO₂ steigt stark, dann fällt der SHT40 aus – beides nur Warnungen, der Saunaabend läuft weiter.',
+    vorbereiten: (p) => { laeuftSchon(p); p.fuehler = 'pt1000'; },
+    schritte: [
+      ['Welt: CO₂ steigt stark', () => welt.co2()], ['Abfrage abwarten', abwarten], ['Drücken: quittieren', drueck],
+      ['Welt: SHT40 fällt aus', () => welt.sht()], ['Abfrage abwarten', abwarten], ['Drücken: quittieren', drueck],
+    ] },
+  { titel: 'Dimmen', text: 'Begonnenes Einstellen verfällt nach 10 s. Ohne Saunaabend dimmt der Dial nach 60 s, die erste Eingabe weckt nur.',
+    schritte: [
+      ['Drehen auf Solltemperatur', dreh(1)], ['Drücken: ändern', drueck], ['Drehen: 85 °C', dreh(1)],
+      ['11 s nichts tun', () => warteEcht(11)], ['60 s nichts tun', () => warteEcht(60)],
+      ['Drücken – weckt nur', drueck], ['Halten – startet', halt],
+    ] },
+];
+
+let aktiv = 0, schritt = 0;
+function szenarioZeigen() {
+  const sz = SZENARIEN[aktiv];
+  document.getElementById('tabs').innerHTML = SZENARIEN.map((x, i) => `<button class="${i === aktiv ? 'aktiv' : ''}" onclick="szenarioWaehlen(${i})">${x.titel}</button>`).join('');
+  document.getElementById('szenario-text').textContent = sz.text + ' Während eines Ablaufs steht die Saunazeit.';
+  document.getElementById('schritte').innerHTML = sz.schritte.map(([label], i) =>
+    `<button class="${i < schritt ? 'fertig' : i === schritt ? 'primaer' : ''}" ${i === schritt ? '' : 'disabled'} onclick="schrittAusfuehren(${i})">${i + 1}. ${label}</button>`).join('')
+    + `<button onclick="szenarioWaehlen(${aktiv})" style="margin-top:8px">↺ Von vorn</button>`;
+}
+function szenarioWaehlen(i) {
+  aktiv = i; schritt = 0; pause = true;
+  neuStart(SZENARIEN[i].vorbereiten);
+  szenarioZeigen(); zeichnen();
+}
+function schrittAusfuehren(i) {
+  SZENARIEN[aktiv].schritte[i][1]();
+  schritt = i + 1;
+  setTimeout(() => { abfrage(0, 0); zeichnen(); }, 700);
+  szenarioZeigen(); zeichnen();
+}
+
+tonlaborZeigen();
+szenarioZeigen();
+abfrage(0);
+zeichnen();
+</script>
+</body>
+</html>
