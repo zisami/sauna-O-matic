@@ -1,11 +1,13 @@
 // PROTOTYP – wegwerfen. Bedienung aus prototypes/stampplc-bedienung.prototype.html auf dem echten M5Stack StampPLC.
 // Sauna, Dial, Netz und Home Assistant laufen simuliert; Ereignisse aus der Welt kommen über die serielle Konsole (115200 Bd, "?").
-// Die Relais werden nie angesteuert – auch der Relaistest zeigt nur an.
+// Die Relais werden in der Simulation nie angesteuert – auch der Relaistest zeigt nur an.
+// Ausnahme: Modus „Busprüfung“ (Taste x, buspruefung.cpp) für den Tischaufbau, dort nur auf ausdrücklichen Befehl.
 #include <M5Unified.h>
 #include <vector>
 #include <functional>
 #include <math.h>
 #include "fonts.h"
+#include "buspruefung.h"
 
 // ============================================================ Hilfen
 enum Zustand { AUS, AUFHEIZEN, BEREIT, TROCKNEN, STOERUNG };
@@ -1179,11 +1181,12 @@ static void vorspulen(int min) {
 // ============================================================ Konsole
 static void hilfe() {
   Serial.println(
-    "Sauna-O-Matic StampPLC-Testfirmware (PROTOTYP) – Relais werden nie geschaltet\n"
+    "Sauna-O-Matic StampPLC-Testfirmware (PROTOTYP) – Simulation schaltet keine Relais\n"
     "  Tasten am Gerät: A/C blättern, B OK · B 2 s = Start/Stopp · A 2 s = zurück zum Status\n"
     "  t Tür   s STB   c CO₂ hoch   h SHT40   b Bus zum Dial   k Netzwerkkabel   m Home Assistant   d SD-Karte\n"
     "  1 +1 min   0 +10 min   6 +1 h   p Saunazeit anhalten/weiter   l Saunaabend läuft schon   z Uhrzeit 22:30\n"
-    "  n alles zurücksetzen   v Zustand ausgeben");
+    "  n alles zurücksetzen   v Zustand ausgeben\n"
+    "  x Busprüfung (Tischaufbau: echter RS485-Bus, Eingänge, Relais)");
 }
 static void zustandAusgeben() {
   Serial.printf("%s · %s · Ist %.0f / Soll %d °C · Stufe %d · Tür %s · Meldungen %d · LAN %s · HA %s · Menü %s\n",
@@ -1211,6 +1214,7 @@ static void konsole() {
       case 'n': P = Plc(); N = Netz(); U = Ui(); protokoll.clear(); log("— zurückgesetzt —"); break;
       case 'v': zustandAusgeben(); break;
       case '?': hilfe(); break;
+      case 'x': busPruefungStart(); return;
     }
   }
 }
@@ -1266,7 +1270,8 @@ void setup() {
 
 void loop() {
   M5.update();
-  konsole();
+  if (busPruefungAktiv()) busPruefungSchritt();
+  else konsole();
   pruefeTaste(0, M5.BtnA.isPressed());
   pruefeTaste(1, M5.BtnB.isPressed());
   pruefeTaste(2, M5.BtnC.isPressed());
