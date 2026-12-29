@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYP – Bedienung am StampPLC</title>
+<style>
+  :root { --akzent:#e8742a; --text:#222; --grau:#777; --linie:#ddd; --bg:#fafaf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text); background:var(--bg); }
+  main { max-width:1800px; margin:0 auto; padding:20px 24px 60px; }
+  h1 { font-size:21px; margin:0 0 4px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--grau); margin:18px 0 8px; }
+  .wegwerf { display:inline-block; background:#fde7d8; color:#9a4310; border-radius:4px; padding:1px 8px; font-size:12px; font-weight:600; margin-left:8px; vertical-align:middle; }
+  .intro { color:#444; max-width:1200px; margin:4px 0 12px; }
+  .oben { display:grid; grid-template-columns: 420px minmax(340px, 1fr) minmax(360px, 460px); gap:24px; align-items:start; }
+  .karte { background:#fff; border:1px solid var(--linie); border-radius:10px; padding:14px 16px; }
+  button { font:inherit; border:1px solid #ccc; background:#fff; border-radius:7px; padding:5px 11px; cursor:pointer; margin:0 6px 6px 0; }
+  button:hover { border-color:var(--akzent); }
+  button:disabled { opacity:.4; cursor:default; border-color:#ccc; }
+  button.primaer { background:var(--akzent); border-color:var(--akzent); color:#fff; }
+  button.an { background:#333; color:#fff; border-color:#333; }
+  .spalte-sticky { position:sticky; top:12px; }
+
+  /* Dial */
+  .dialbox { display:flex; flex-direction:column; align-items:center; }
+  .gehaeuse { width:320px; height:320px; border-radius:50%; background:#2b2b2b; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 0 0 10px #444, 0 6px 18px rgba(0,0,0,.25); }
+  .screen { position:relative; width:240px; height:240px; transform:scale(1.15); border-radius:50%; overflow:hidden; background:#000; color:#fff; user-select:none; cursor:pointer; font-family: system-ui, sans-serif; }
+  .screen .mitte { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px 26px 40px; }
+  .screen .grossZeile { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .screen .grossZeile .symbol { width:20px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .screen .gross { font-size:52px; font-weight:600; line-height:1; letter-spacing:-1px; }
+  .screen .mittel { font-size:26px; font-weight:600; line-height:1.1; }
+  .screen .label { font-size:12px; color:#aaa; text-transform:uppercase; letter-spacing:.08em; margin-bottom:4px; }
+  .screen .klein { font-size:12px; color:#bbb; margin-top:5px; }
+  .screen .luefter { vertical-align:-2px; margin-left:2px; }
+  .screen .luefterGross .luefter { width:18px; height:18px; margin:0; }
+  .screen .dreht { animation: drehen linear infinite; }
+  .screen .flackert { transform-box: fill-box; transform-origin: 50% 100%; animation: flackern 0.7s ease-in-out infinite; }
+  @keyframes drehen { to { transform: rotate(360deg); } }
+  @keyframes flackern { 0%,100% { transform: scale(1,1) skewX(0); } 25% { transform: scale(0.94,1.12) skewX(-4deg); } 55% { transform: scale(1.04,0.9) skewX(3deg); } 80% { transform: scale(0.97,1.06) skewX(-2deg); } }
+  .screen .mitte.unterkopf { padding-top:56px; }
+  .screen .hint { font-size:10.5px; color:#999; margin-top:8px; }
+  .screen .edit { color:var(--akzent); }
+  .screen .kopf { position:absolute; top:36px; left:0; right:0; text-align:center; font-size:10.5px; color:#bbb; letter-spacing:.04em; }
+  .screen .punkt { position:absolute; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:#666; z-index:4; }
+  .screen .punkt.an { background:#fff; width:8px; height:8px; margin:-4px 0 0 -4px; }
+  .screen svg.ring { position:absolute; inset:0; z-index:2; pointer-events:none; }
+  .screen .taste { position:absolute; left:0; right:0; bottom:0; height:46px; z-index:3; text-align:center; padding-top:6px; font-size:12px; font-weight:600; color:#fff; letter-spacing:.03em; border-top:1px solid rgba(255,255,255,.3); }
+  .screen .taste .pfeil { position:absolute; left:0; right:0; bottom:4px; font-size:10px; }
+  .screen .diagramm { position:absolute; left:38px; top:100px; }
+  .screen .achse { position:absolute; font-size:9px; color:#888; }
+  .screen.offline { background:#333; }
+  /* Blinken als CSS-Animation am Bildschirm selbst: das Neuzeichnen des Inhalts alle 0,5 s stört sie nicht. */
+  .screen.blink-stoerung { animation: blinkStoerung 1s steps(1) infinite; }
+  .screen.blink-warnung { animation: blinkWarnung 2s steps(1) infinite; }
+  @keyframes blinkStoerung { 0% { background:#5e0a0a; } 50% { background:#c41e1e; } }
+  @keyframes blinkWarnung { 0% { background:#6a3e04; } 50% { background:#c4720e; } }
+  .screen.dimm { background:#000; }
+  .dialknoepfe { margin-top:14px; text-align:center; }
+  .tonanzeige { font-size:12.5px; color:#9a4310; min-height:18px; text-align:center; }
+
+
+  /* StampPLC: 1,14″-LCD 240 × 135, Tasten A/B/C */
+  .plcgehaeuse { background:#e9e9e6; border:1px solid #c8c8c4; border-radius:10px; padding:12px 12px 10px; box-shadow:0 4px 12px rgba(0,0,0,.15); }
+  .plcrahmen { width:384px; height:216px; background:#000; border-radius:4px; overflow:hidden; }
+  .pscreen { width:240px; height:135px; transform:scale(1.6); transform-origin:0 0; background:#000; color:#fff; position:relative; font:11px/1.25 system-ui, sans-serif; overflow:hidden; user-select:none; }
+  .pscreen.blink-stoerung { animation: blinkStoerung 1s steps(1) infinite; }
+  .pscreen.blink-warnung { animation: blinkWarnung 2s steps(1) infinite; }
+  .pkopf { height:15px; display:flex; justify-content:space-between; align-items:center; padding:0 5px; background:rgba(255,255,255,.09); font-size:10px; }
+  .ptitel { font-weight:600; color:#ddd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:105px; }
+  .picons { white-space:nowrap; }
+  .picons span { margin-right:3px; font-size:8px; padding:0 2px; border-radius:2px; }
+  .picons .ok { background:#1f6a3a; } .picons .fehlt { background:#9a2020; } .picons .aus { background:#444; color:#999; }
+  .pinhalt { position:absolute; top:15px; left:0; right:0; bottom:16px; }
+  .pmitte { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 10px; }
+  .ptext { font-size:12px; line-height:1.3; }
+  .ptasten { position:absolute; bottom:0; left:0; right:0; height:16px; display:grid; grid-template-columns:1fr 2fr 1fr; font-size:9.5px; color:#ccc; border-top:1px solid #444; background:rgba(0,0,0,.35); }
+  .ptasten span { text-align:center; line-height:15px; white-space:nowrap; overflow:hidden; }
+  .ptasten span:nth-child(2) { border-left:1px solid #444; border-right:1px solid #444; }
+  .pstatus { display:flex; align-items:center; height:100%; padding:0 6px 8px; gap:8px; }
+  .pgross { display:flex; align-items:center; gap:3px; font-size:36px; font-weight:600; letter-spacing:-1px; }
+  .psym { display:flex; flex-direction:column; gap:2px; }
+  .psym .luefter { width:14px; height:14px; margin:0; }
+  .pscreen .dreht { animation: drehen linear infinite; }
+  .pscreen .flackert { transform-box: fill-box; transform-origin: 50% 100%; animation: flackern 0.7s ease-in-out infinite; }
+  .prechts { font-size:10px; line-height:1.4; min-width:0; }
+  .pzustand { font-weight:700; font-size:12px; }
+  .z-aufheizen { color:#e8742a; } .z-bereit { color:#4c4; } .z-stoerung { color:#f55; } .z-trocknen { color:#6af; }
+  .pgrau { color:#999; } .prot { color:#f77; } .pgruen { color:#5d5; }
+  .pbanner { position:absolute; left:0; right:0; bottom:0; font-size:9px; padding:1px 5px; background:#0a1a30; color:#9cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pbanner.stoerung { background:#5e0a0a; color:#fbb; } .pbanner.warnung { background:#6a3e04; color:#fd9; }
+  .ppunkte { position:absolute; top:3px; right:4px; display:flex; gap:3px; }
+  .ppunkte i { width:4px; height:4px; border-radius:50%; background:#555; display:block; } .ppunkte i.an { background:#fff; }
+  .pzeile { display:flex; justify-content:space-between; height:26px; align-items:center; padding:0 9px 0 6px; font-size:11.5px; }
+  .pzeile.an { background:#2f5f8f; }
+  .pzeile.gesperrt .pl { color:#777; }
+  .pl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:140px; }
+  .pw { color:#9cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px; margin-left:6px; font-size:10.5px; }
+  .pzeile.an .pw { color:#fff; }
+  .pscroll { position:absolute; right:1px; top:2px; bottom:2px; width:3px; background:#222; }
+  .pscroll div { position:absolute; left:0; right:0; background:#888; }
+  .pwert { font-size:26px; font-weight:600; color:#e8742a; }
+  .pwert.pip { font-size:19px; }
+  .poktett { background:#e8742a; color:#000; padding:0 2px; border-radius:2px; }
+  .phint { font-size:9.5px; color:#aaa; margin-top:6px; }
+  .ptoast { position:absolute; left:8px; right:8px; bottom:20px; background:#333; border:1px solid #777; border-radius:4px; font-size:10px; padding:3px 6px; text-align:center; z-index:5; }
+  .praster { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; padding:7px 8px; font-size:10.5px; }
+  .praster div { display:flex; justify-content:space-between; border-bottom:1px solid #262626; }
+  .praster span { color:#999; }
+  .pqr { display:flex; gap:8px; align-items:center; padding:6px 8px; font-size:10px; line-height:1.35; }
+  .ptab div { display:grid; grid-template-columns:16px 1fr auto 30px; gap:4px; padding:2px 6px; font-size:10px; border-bottom:1px solid #262626; }
+  .pio { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:5px 7px; font-size:10px; }
+  .pio div div { display:flex; justify-content:space-between; border-bottom:1px solid #262626; }
+  .pprot { padding:3px 6px; font-size:9.5px; }
+  .pprot div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-bottom:1px solid #262626; padding:1px 0; }
+  .plcknoepfe { display:grid; grid-template-columns:1fr 2fr 1fr; width:384px; margin-top:9px; justify-items:center; }
+  .plcknoepfe button { width:58px; height:28px; border-radius:14px; background:#3a3a3a; color:#fff; border:none; margin:0; font-weight:600; }
+  .plcknoepfe button:active { background:#e8742a; }
+  .psummer { font-size:12.5px; color:#9a4310; min-height:18px; text-align:center; margin-top:4px; }
+
+  /* Zustand */
+  .zustand table { width:100%; border-collapse:collapse; font-size:13px; }
+  .zustand td { padding:2px 0; border-bottom:1px solid #f0f0f0; vertical-align:top; }
+  .zustand td:first-child { color:var(--grau); width:44%; }
+  .zustand td.neu { background:#fff1e6; }
+  .zustand h3 { font-size:12.5px; margin:10px 0 4px; }
+  .zustand h3:first-child { margin-top:0; }
+  .log { font-size:12px; color:#555; max-height:180px; overflow:auto; margin-top:10px; }
+  .log div { padding:1px 0; }
+
+  .tabs { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
+  .tabs button { margin:0; padding:4px 9px; font-size:12.5px; }
+  .tabs button.aktiv { background:var(--akzent); color:#fff; border-color:var(--akzent); }
+  .schritte button { display:block; text-align:left; width:100%; font-size:13px; }
+  .schritte button.fertig { color:#999; text-decoration:line-through; }
+  .unten { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .fragen li { margin-bottom:7px; }
+  .fragen b { color:#9a4310; }
+  table.toene { border-collapse:collapse; font-size:13px; }
+  table.toene td, table.toene th { padding:3px 10px 3px 0; border-bottom:1px solid #eee; text-align:left; vertical-align:middle; }
+  table.toene th { font-size:12px; color:var(--grau); font-weight:600; }
+  table.toene button { margin:0 0 0 2px; padding:1px 7px; font-size:12px; }
+  table.toene .klein { color:var(--grau); font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bedienung am StampPLC <span class="wegwerf">PROTOTYP · wegwerfen</span></h1>
+  <p class="intro">
+    <b>Frage:</b> Was kann man direkt am StampPLC im Verteiler bedienen und einstellen, damit man nicht für jede Kleinigkeit zum Dial neben der Tür laufen muss?
+    <b>Gerät:</b> 1,14″-LCD 240 × 135 quer, drei Tasten A/B/C, Summer. <b>Modell:</b> Beide Geräte hängen an derselben simulierten Steuerung –
+    was man am StampPLC ändert, zeigt der Dial sofort und umgekehrt.
+    <b>Bedienen StampPLC:</b> Tasten A/B/C anklicken (A und B 2 s gedrückt halten = halten) oder Tastatur a/b/c, Shift+A/Shift+B = halten.
+    <b>Dial:</b> wie im Prototyp „Bedienablauf am Dial“ (Mausrad, Klick, H). Code am Dial: 1234.
+  </p>
+
+  <div class="oben">
+    <div class="dialbox">
+      <h2 style="align-self:stretch;margin-top:0">StampPLC im Verteiler</h2>
+      <div class="plcgehaeuse">
+        <div class="plcrahmen"><div class="pscreen" id="pscreen"></div></div>
+        <div class="plcknoepfe"><button id="ptaste-A">A</button><button id="ptaste-B">B</button><button id="ptaste-C">C</button></div>
+      </div>
+      <div class="psummer" id="psummer"></div>
+      <h2 style="align-self:stretch">Dial neben der Tür</h2>
+      <div class="gehaeuse" id="gehaeuse"><div class="screen" id="screen"></div></div>
+      <div class="dialknoepfe">
+        <button onclick="eingabe('drehen',-1)">⟲ links</button>
+        <button onclick="eingabe('drehen',1)">⟳ rechts</button>
+        <button onclick="eingabe('druecken')">Drücken</button>
+        <button onclick="eingabe('halten')">Halten 2 s</button>
+      </div>
+      <div class="tonanzeige" id="tonanzeige"></div>
+      <label style="font-size:12.5px"><input type="checkbox" id="toene" checked> Töne abspielen (Buzzer des Dials)</label>
+      <h2 style="align-self:stretch">Welt und StampPLC</h2>
+      <div style="align-self:stretch">
+        <button id="b-bus" onclick="welt.bus()">Bus trennen</button>
+        <button id="b-tuer" onclick="welt.tuer()">Tür öffnen</button>
+        <button id="b-stb" onclick="welt.stb()">STB löst aus</button>
+        <button onclick="welt.co2()">CO₂ steigt stark</button>
+        <button onclick="welt.sht()">SHT40 fällt aus</button>
+        <button id="b-kabel" onclick="weltNetz.kabel()">Netzwerkkabel ziehen</button>
+        <button id="b-broker" onclick="weltNetz.broker()">Home Assistant aus</button>
+        <button id="b-sd" onclick="weltNetz.sd()">SD-Karte ziehen</button>
+        <br>
+        <button onclick="vorspulen(1)">+1 min</button>
+        <button onclick="vorspulen(10)">+10 min</button>
+        <button onclick="vorspulen(60)">+1 h</button>
+        <button id="b-pause" onclick="pause=!pause; zeichnen()">Saunazeit anhalten</button>
+        <div style="font-size:12px;color:#777">Zeitraffer: 0,5 s echt = 30 s Sauna. Angehalten läuft die Busabfrage weiter.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="karte zustand">
+        <h3>Bedienung am StampPLC (lokal)</h3>
+        <table id="t-su"></table>
+        <h3>Netzwerk, Dienste, Service (im StampPLC)</h3>
+        <table id="t-netz"></table>
+        <h3>Vom StampPLC in den Dial geschrieben</h3>
+        <table id="t-plc"></table>
+        <h3>Im Dial (lokal)</h3>
+        <table id="t-dial"></table>
+        <h3>Befehlsfeld (Dial → StampPLC)</h3>
+        <table id="t-befehl"></table>
+      </div>
+      <div class="log karte" id="log"></div>
+    </div>
+
+    <div class="spalte-sticky">
+      <div class="karte">
+        <h2 style="margin-top:0">Geführte Abläufe</h2>
+        <div class="tabs" id="tabs"></div>
+        <p id="szenario-text" style="margin-top:0"></p>
+        <div class="schritte" id="schritte"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="unten">
+    <div>
+      <h2>Konzept (Vorschlag)</h2>
+      <ul class="fragen">
+        <li><b>Gleiches Bedienmodell wie am Dial:</b> A/C = drehen, B = drücken. B 2 s halten = Start/Stopp auf den Statusseiten, A 2 s halten = von überall zurück zum Status.
+          Unten im Display steht, was jede Taste gerade tut.</li>
+        <li><b>Statusseiten</b> (A/C blättert): Übersicht mit Temperatur, Flamme und Lüftern · Messwerte · Anlage (Kette, K1, K2, Lüfter, Bus, LAN, HA).
+          Kopfzeile immer: LAN, HA, Bus, Uhrzeit.</li>
+        <li><b>Menü</b> (B) als Liste, vier Zeilen sichtbar: Saunaabend · Meldungen · Messwerte · Einstellungen · Netzwerk · Home Assistant · PWA und API · Uhrzeit · Service · System.</li>
+        <li><b>Alles vom Dial auch hier</b>, ohne Code: dieselben Werte im StampPLC, der Dial zeigt Änderungen sofort.</li>
+        <li><b>Nur hier:</b> Netzwerk (DHCP oder feste Adresse), WLAN nur zur Einrichtung, Home Assistant (MQTT an/aus, Broker, Status),
+          PWA-Adresse als QR-Code, Gerät koppeln (Code 2 min), Uhrzeit (NTP oder von Hand), Service (Bus-Diagnose, Ein-/Ausgänge, Relaistest, Fühler-Abgleich,
+          Mindesttakt K2, Start am StampPLC, Zähler, Protokoll), System (Display, Summer, Neustart, Werkseinstellungen).</li>
+        <li><b>Texte nur über die PWA:</b> WLAN-Passwort, MQTT-Benutzer und -Passwort, Name im Netz, Firmware-Update.
+          Am Gerät nur Anzeige, Schalter, Zahlen und zur Not IP-Adressen blockweise.</li>
+        <li><b>Meldungen auch hier:</b> Störung rot blinkend, Warnung orange, Rückfrage violett. B quittiert, A/C = später (bleibt als Banner und unter Meldungen).</li>
+        <li><b>Eine Uhr für alles:</b> Der StampPLC holt die Uhrzeit per NTP aus dem Internet und hält sie bei Netzausfall in seiner RTC.
+          Der Dial hat keine eigene Uhrzeit: Er zeigt, was der StampPLC alle 0,5 s mitschickt. Ohne Bus zeigt er „Keine Verbindung“ und keine Uhrzeit.</li>
+        <li><b>Start am StampPLC</b> mit Rückfrage „Kabine geprüft?“, im Service sperrbar. Stopp geht immer.</li>
+        <li><b>WLAN nur zur Einrichtung:</b> 15 min an, QR-Code führt zur PWA. Daten laufen über Ethernet.</li>
+        <li><b>Messverlauf und Meldungsprotokoll auf der microSD-Karte</b>, falls eine steckt; sonst nur die letzten Stunden im RAM.</li>
+        <li><b>Summer im Verteiler</b> gibt alle Warn- und Meldungstöne mit aus (einstellbar, Standard „alle Meldungen“).</li>
+        <li><b>Display</b> aus nach 5 min ohne Taste; eine Taste weckt nur. Eine Störung schaltet es selbst ein.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Zur Diskussion</h2>
+      <ul class="fragen">
+        <li><b>Code:</b> Am StampPLC alles ohne Code, weil der Verteiler nicht öffentlich ist? Oder Service und System hinter einen Code?</li>
+        <li><b>Zugang für PWA und Home Assistant:</b> Kopplungscode am Display (wer am Verteiler steht, darf koppeln) statt Passwort?</li>
+        <li><b>Was fehlt für die API?</b> Port, HTTPS/Zertifikat, Zugriff nur aus dem Heimnetz? Gehört eher in Phase 2 – hier nur Adresse, QR, Kopplung.</li>
+        <li><b>Nur hier statt am Dial:</b> Fühler-Abgleich, Mindesttakt K2, Relaistest. Regelfühler und Hysterese an beiden Geräten?</li>
+        <li><b>Tasten am Gerät:</b> Lage und Abstand der drei Tasten am echten StampPLC prüfen; im Prototyp sitzen sie unter den Beschriftungen.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   DialLogik – reiner Zustandsautomat des Dials, ohne DOM.
+   Ereignisse: master (Register vom StampPLC), zeit (ms vergangen),
+   drehen (±1), druecken, halten.
+   ============================================================ */
+const DialLogik = (() => {
+  const GRENZEN = {
+    soll:        { min: 40,  max: 110,  schritt: 5 },
+    dauer:       { min: 30,  max: 360,  schritt: 15 },
+    rest:        { min: 15,  max: 360,  schritt: 15 },
+    co2Stufe1:   { min: 600, max: 2000, schritt: 100 },
+    co2Stufe2:   { min: 700, max: 3000, schritt: 100 },
+    probe:       { min: 1,   max: 15,   schritt: 1 },
+    stossDauer:  { min: 5,   max: 30,   schritt: 5 },
+    abschalt:    { min: 540, max: 900,  schritt: 30 },  // Minuten ab 12:00, 720 = 00:00
+    tuerWarnung: { min: 1,   max: 10,   schritt: 1 },
+    tuerAus:     { min: 5,   max: 30,   schritt: 5 },
+    preis:       { min: 10,  max: 80,   schritt: 1 },   // ct/kWh
+    hystOben:    { min: 0.5, max: 5,    schritt: 0.5 },
+    hystUnten:   { min: 0.5, max: 5,    schritt: 0.5 },
+    lautstaerke: { min: 0,   max: 3,    schritt: 1 },   // aus, leise, mittel, laut
+    tonart:      { min: 0,   max: 2,    schritt: 1 },   // nüchtern, 8-Bit, Melodie
+  };
+  const BUS_TIMEOUT = 3000, EDIT_TIMEOUT = 10000, ZURUECK_NACH = 8000, MENUE_TIMEOUT = 60000, DIMMEN_NACH = 60000, ALARM_ALLE = 4000;
+  const EINSTELLBAR = ['soll', 'dauer', 'hystOben', 'hystUnten', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis', 'lautstaerke', 'tonart'];
+  const laeuft = (z) => z === 'aufheizen' || z === 'bereit';
+
+  function anfang() {
+    return { plc: null, seitMaster: 0, seite: 0, edit: null, menue: null, pin: null, befehl: null, seq: 0,
+             gesehen: [], ruhe: 0, gedimmt: false, alarmMs: 0, ton: { art: null, nr: 0 }, notiz: '' };
+  }
+
+  function seiten(s) {
+    const p = s.plc;
+    if (!p) return [];
+    if (s.menue === 'messwerte') return ['m_ofen', 'm_sitz', 'm_sitzRF', 'm_boden', 'm_bodenRF', 'm_co2', 'm_leistung', 'zurueck'];
+    if (s.menue === 'statistik') return ['s_aufheizen', 's_halten', 's_quote', 's_takt', 's_schaltspiele', 's_energie', 'zurueck'];
+    if (s.menue === 'einstellungen')
+      return p.einstellungen === 'offen'
+        ? ['fuehler', 'hystOben', 'hystUnten', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis', 'lautstaerke', 'tonart', 'zurueck'] : ['code'];
+    if (laeuft(p.zustand)) return ['uebersicht', 'soll', 'rest', 'lueftung', 'messwerte', 'statistik', 'einstellungen'];
+    if (p.zustand === 'trocknen') return ['trocknen', 'start', 'soll', 'dauer', 'messwerte', 'statistik', 'einstellungen'];
+    if (p.zustand === 'stoerung') return ['stoerung'];
+    return ['start', 'soll', 'dauer', 'messwerte', 'statistik', 'einstellungen'];
+  }
+
+  const verbunden = (s) => s.plc !== null && s.seitMaster < BUS_TIMEOUT;
+
+  function offeneMeldung(s) {
+    if (!s.plc) return null;
+    return s.plc.meldungen.find((m) => m.art === 'stoerung')
+        || s.plc.meldungen.find((m) => m.art === 'frage')
+        || s.plc.meldungen.find((m) => m.art === 'warnung' && !s.gesehen.includes(m.id))
+        || null;
+  }
+
+  const ton = (s, art, variante = null) => ({ ...s, ton: { art, variante, nr: s.ton.nr + 1 } });
+  const sende = (s, befehl) => ({ ...s, seq: s.seq + 1, befehl: { ...befehl, seq: s.seq + 1 } });
+  const menueVerlassen = (s) => s.menue === 'einstellungen'
+    ? { ...sende(s, { art: 'sperren' }), menue: null, pin: null, edit: null, seite: 0 }
+    : { ...s, menue: null, pin: null, edit: null, seite: 0 };
+
+  function reduce(s, ev) {
+    switch (ev.typ) {
+      case 'master': {
+        const alt = s.plc, r = ev.register;
+        let n = { ...s, plc: r, seitMaster: 0, notiz: '' };
+        if (n.befehl && r.quittSeq >= n.befehl.seq) n.befehl = null;
+        if (n.menue === 'einstellungen' && alt && alt.einstellungen === 'offen' && r.einstellungen !== 'offen')
+          n = { ...n, menue: null, edit: null, seite: 0, notiz: 'Einstellungen gesperrt' };
+        if (!n.menue && (!alt || alt.zustand !== r.zustand)) n = { ...n, seite: 0, edit: null, gedimmt: false, ruhe: 0 };
+        n.seite = Math.min(n.seite, Math.max(0, seiten(n).length - 1));
+        n.gesehen = n.gesehen.filter((id) => r.meldungen.some((m) => m.id === id));
+        if (alt && r.signal.seq !== alt.signal.seq) n = ton(n, r.signal.art);
+        if (r.alarm && (!alt || alt.alarm !== r.alarm)) n = { ...ton(n, r.alarm), alarmMs: 0, gedimmt: false };
+        return n;
+      }
+      case 'zeit': {
+        let n = { ...s, seitMaster: s.seitMaster + ev.ms, ruhe: s.ruhe + ev.ms, notiz: '' };
+        if (n.edit && n.ruhe > EDIT_TIMEOUT) n = { ...n, edit: null, notiz: 'Einstellen verworfen (10 s ohne Eingabe)' };
+        if (n.pin && n.ruhe > EDIT_TIMEOUT) n = { ...n, pin: null, menue: null, seite: 0, notiz: 'Code-Eingabe abgebrochen' };
+        if (n.menue && n.ruhe > MENUE_TIMEOUT && verbunden(n)) n = { ...menueVerlassen(n), notiz: 'Menü nach 60 s ohne Eingabe verlassen' };
+        if (!n.menue && !n.edit && n.seite !== 0 && n.ruhe > ZURUECK_NACH) n = { ...n, seite: 0, notiz: 'zurück zur ersten Seite' };
+        if (n.plc && !laeuft(n.plc.zustand) && n.ruhe > DIMMEN_NACH) n.gedimmt = true;
+        if (n.plc && n.plc.alarm && verbunden(n)) {
+          n.alarmMs += ev.ms;
+          if (n.alarmMs >= ALARM_ALLE) n = { ...ton(n, n.plc.alarm), alarmMs: 0 };
+        } else n.alarmMs = 0;
+        return n;
+      }
+    }
+
+    // Eingaben
+    if (!verbunden(s)) return { ...s, notiz: 'Eingabe ignoriert: keine Verbindung' };
+    let n = { ...s, ruhe: 0, notiz: '' };
+    if (n.gedimmt) return { ...n, gedimmt: false, notiz: 'Dial geweckt' };
+    if (ev.typ !== 'halten') n = ton(n, ev.typ === 'drehen' ? 'tick' : 'klick');
+    const z = n.plc.zustand;
+    const liste = seiten(n);
+    const seite = liste[n.seite];
+    const meldung = offeneMeldung(n);
+
+    if (ev.typ === 'halten') {
+      if (laeuft(z) || (z === 'trocknen' && seite !== 'start'))
+        return { ...sende(ton(n, 'stopp'), { art: 'stopp' }), menue: null, pin: null, edit: null, seite: 0, notiz: 'Halten: Stopp gesendet' };
+      if (meldung) return { ...ton(n, 'nein'), notiz: 'Erst die Meldung quittieren' };
+      if (seite === 'start' && !n.menue) {
+        if (n.plc.startSperre) return { ...ton(n, 'nein'), notiz: 'Start gesperrt: ' + n.plc.startSperre };
+        return { ...sende(ton(n, 'start'), { art: 'start' }), notiz: 'Halten: Start gesendet' };
+      }
+      return { ...ton(n, 'nein'), notiz: 'Halten: hier ohne Wirkung' };
+    }
+
+    if (meldung && meldung.art === 'frage') {
+      if (ev.typ === 'druecken') return { ...sende(n, { art: 'quittieren', id: meldung.id }), notiz: 'Rückfrage: verlängern' };
+      return { ...sende(n, { art: 'ablehnen', id: meldung.id }), notiz: 'Rückfrage: nein' };
+    }
+    if (meldung) {
+      if (ev.typ === 'druecken') {
+        n = sende(n, { art: 'quittieren', id: meldung.id });
+        if (meldung.art === 'warnung') n.gesehen = [...n.gesehen, meldung.id];
+        return { ...n, notiz: `Meldung „${meldung.id}“ quittiert` };
+      }
+      return { ...n, notiz: 'Erst die Meldung quittieren (Drücken)' };
+    }
+
+    if (n.pin) {
+      if (ev.typ === 'drehen') return { ...n, pin: { ...n.pin, aktuell: (n.pin.aktuell + ev.richtung + 10) % 10 } };
+      const ziffern = [...n.pin.ziffern, n.pin.aktuell];
+      if (ziffern.length < 4) return { ...n, pin: { ziffern, aktuell: 0 } };
+      return { ...sende(n, { art: 'entsperren', code: ziffern.join('') }), pin: null, seite: 0, notiz: 'Code gesendet' };
+    }
+
+    if (n.edit) {
+      const e = n.edit;
+      if (ev.typ === 'drehen') {
+        if (e.feld === 'fuehler') return { ...n, edit: { ...e, wert: e.wert === 'pt1000' ? 'sht40' : 'pt1000' } };
+        const g = GRENZEN[e.feld];
+        const wert = Math.max(g.min, Math.min(g.max, e.wert + ev.richtung * g.schritt));
+        if (e.feld === 'tonart') n = ton(n, 'bereit', 'ABC'[wert]);
+        return { ...n, edit: { ...e, wert } };
+      }
+      return { ...sende(n, { art: e.feld, wert: e.wert }), edit: null, notiz: `${e.feld} = ${e.wert} gesendet` };
+    }
+
+    if (ev.typ === 'drehen') return { ...n, seite: (n.seite + ev.richtung + liste.length) % liste.length };
+
+    if (EINSTELLBAR.includes(seite)) return { ...n, edit: { feld: seite, wert: n.plc[seite] } };
+    switch (seite) {
+      case 'start': return { ...n, notiz: 'Zum Starten 2 s halten' };
+      case 'rest': return { ...n, edit: { feld: 'rest', wert: Math.max(15, Math.ceil(n.plc.rest / 15) * 15) } };
+      case 'fuehler':
+        if (laeuft(z)) return { ...n, notiz: 'Regelfühler nur ohne Heizen wählbar' };
+        return { ...n, edit: { feld: 'fuehler', wert: n.plc.fuehler } };
+      case 'lueftung': return { ...sende(n, { art: 'stoss' }), notiz: 'Stoßlüften gesendet' };
+      case 'einstellungen':
+        if (n.plc.einstellungen === 'offen') return { ...n, menue: 'einstellungen', seite: 0 };
+        return { ...n, menue: 'einstellungen', pin: { ziffern: [], aktuell: 0 }, seite: 0 };
+      case 'code':
+        if (n.plc.einstellungen === 'falsch') return { ...menueVerlassen(n), notiz: 'Falscher Code, zurück' };
+        return n;
+      case 'messwerte': case 'statistik': return { ...n, menue: seite, seite: 0 };
+      case 'zurueck': return { ...menueVerlassen(n), notiz: 'Menü verlassen' };
+      default: return n;
+    }
+  }
+
+  return { anfang, reduce, seiten, verbunden, offeneMeldung, laeuft, GRENZEN };
+})();
+
+/* ============================================================
+   Simulierter StampPLC (nur Prüfstand, nicht Teil der Frage)
+   ============================================================ */
+const CODE = '1234';
+const EINSTELLUNGEN = ['fuehler', 'hystOben', 'hystUnten', 'lautstaerke', 'tonart', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis'];
+const TAKT_MIN = 5, SCHALTSPIELE_BISHER = 4306, VERLAUF_PUNKTE = 60;
+const uhr = (min) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+
+function plcAnfang() {
+  return { zustand: 'aus', ist: 21, soll: 80, dauer: 180, rest: 0, trockenRest: 0, ah: 10, co2: 600,
+           stufe: 0, stossRest: 0, tuer: 'zu', tuerOffenMin: 0, tuerStumm: false, fuehler: 'sht40', kette: true, busOk: true, shtOk: true,
+           co2Stufe1: 1000, co2Stufe2: 1500, probe: 4, stossDauer: 10, abschalt: 720, tuerWarnung: 2, tuerAus: 10, preis: 30, einstellungen: 'gesperrt',
+           hystOben: 1, hystUnten: 2, lautstaerke: 2, tonart: 0,
+           zeit: 19 * 60, freigabe: false, abgelehnt: false, signal: { art: null, seq: 0 },
+           k2: false, seitSchalt: 99, leistung: 0, energie: 0, energieAufheizen: null, uhr: 0, aufheizEnde: null, startTemp: 21,
+           bereitMin: null, bereitMax: null, bereitZeit: 0, bereitAn: 0, takte: { an: [], aus: [] }, schaltspiele: 0,
+           verlauf: [], meldungen: [], quittSeq: 0 };
+}
+
+const sitzTemp = (p) => 20 + (p.ist - 20) * 0.75;
+const bodenTemp = (p) => 20 + (p.ist - 20) * 0.35;
+const relFeuchte = (ah, t) => Math.min(100, (ah * (273.15 + t)) / (6.112 * Math.exp((17.67 * t) / (t + 243.5)) * 2.1674));
+const regelOk = (p) => p.fuehler !== 'sht40' || p.shtOk;
+const regelwert = (p) => (p.fuehler === 'pt1000' ? p.ist : p.shtOk ? sitzTemp(p) : null);
+const abschaltUhr = (p) => (p.abschalt + 720) % 1440;
+const bisAbschalt = (p) => (abschaltUhr(p) - p.zeit + 1440) % 1440;
+const aufheizRest = (p) => (p.zustand === 'bereit' || !regelOk(p) ? 0 : Math.max(0, (p.soll - p.hystUnten - regelwert(p)) / 1.3));
+const geplanteMin = (p) => aufheizRest(p) + (DialLogik.laeuft(p.zustand) ? p.rest : p.dauer);
+const gekappt = (p) => !p.freigabe && geplanteMin(p) > bisAbschalt(p);
+const endeUhr = (p) => (gekappt(p) ? abschaltUhr(p) : (p.zeit + geplanteMin(p)) % 1440);
+const signal = (p, art) => { p.signal = { art, seq: p.signal.seq + 1 }; };
+
+function messwerte(p) {
+  const sitz = sitzTemp(p), boden = bodenTemp(p);
+  return { ofen: p.ist, sitz: p.shtOk ? sitz : null, sitzRF: p.shtOk ? relFeuchte(p.ah, sitz) : null,
+           boden, bodenRF: relFeuchte(p.ah, boden), co2: p.co2, leistung: p.leistung };
+}
+
+function verlaufVerdichten(v) {
+  if (v.length <= VERLAUF_PUNKTE) return v.map((x) => ({ ...x }));
+  const out = [], k = v.length / VERLAUF_PUNKTE;
+  for (let i = 0; i < VERLAUF_PUNKTE; i++) {
+    const teil = v.slice(Math.floor(i * k), Math.floor((i + 1) * k)), o = {};
+    for (const f of Object.keys(v[0])) o[f] = teil.some((x) => x[f] === null) ? null : teil.reduce((a, x) => a + x[f], 0) / teil.length;
+    out.push(o);
+  }
+  return out;
+}
+
+function plcRegister(p) {
+  const m = messwerte(p), laeuft = DialLogik.laeuft(p.zustand);
+  const rund = (v, n = 0) => (v === null || v === undefined ? null : Math.round(v * 10 ** n) / 10 ** n);
+  const mittel = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const alarm = p.meldungen.some((x) => x.art === 'stoerung') ? 'stoerung'
+              : p.meldungen.some((x) => x.id === 'tuer' && x.art === 'warnung') ? 'tuer' : null;
+  return { zustand: p.zustand, ist: regelOk(p) ? Math.round(regelwert(p)) : null, soll: p.soll, dauer: p.dauer, rest: Math.round(p.rest),
+           trockenRest: Math.round(p.trockenRest),
+           uhrzeit: Math.floor(p.zeit), ende: laeuft || p.zustand === 'aus' ? Math.round(endeUhr(p)) : null,
+           endeGeschaetzt: p.zustand !== 'bereit', gekappt: gekappt(p), freigabe: p.freigabe,
+           aufheizRestMin: Math.round(aufheizRest(p)), abschalt: p.abschalt,
+           ofen: rund(m.ofen), sitz: rund(m.sitz), sitzRF: rund(m.sitzRF), sitzAF: p.shtOk ? rund(p.ah, 1) : null,
+           boden: rund(m.boden), bodenRF: rund(m.bodenRF), bodenAF: rund(p.ah, 1), co2: rund(m.co2), feuchte: rund(m.sitzRF),
+           leistung: p.leistung, strom: p.k2 ? [15.9, 15.9, 15.9] : [0, 0, 0], energie: rund(p.energie, 1),
+           statistik: {
+             aufheizMin: p.aufheizEnde,
+             aufheizRate: p.aufheizEnde ? rund((p.soll - p.startTemp) / Math.max(1, p.aufheizEnde), 1) : null,
+             energieAufheizen: rund(p.energieAufheizen, 1),
+             ueberschwingen: p.bereitMax === null ? null : rund(p.bereitMax - p.soll),
+             bereitMin: rund(p.bereitMin), bereitMax: rund(p.bereitMax),
+             einschaltquote: p.bereitZeit > 0 ? Math.round((100 * p.bereitAn) / p.bereitZeit) : null,
+             taktAn: rund(mittel(p.takte.an)), taktAus: rund(mittel(p.takte.aus)),
+             schaltspiele: p.schaltspiele, schaltspieleGesamt: SCHALTSPIELE_BISHER + p.schaltspiele,
+             kosten: rund((p.energie * p.preis) / 100, 2),
+           },
+           verlauf: verlaufVerdichten(p.verlauf), verlaufMin: p.verlauf.length,
+           stufe: p.stufe, stossRest: Math.ceil(p.stossRest), tuer: p.tuer, tuerOffenMin: Math.floor(p.tuerOffenMin), fuehler: p.fuehler,
+           co2Stufe1: p.co2Stufe1, co2Stufe2: p.co2Stufe2, probe: p.probe, stossDauer: p.stossDauer,
+           tuerWarnung: p.tuerWarnung, tuerAus: p.tuerAus, preis: p.preis, einstellungen: p.einstellungen,
+           hystOben: p.hystOben, hystUnten: p.hystUnten, lautstaerke: p.lautstaerke, tonart: p.tonart,
+           startSperre: !p.kette ? 'Sicherheitskette offen' : !regelOk(p) ? 'Regelfühler SHT40 fehlt' : '',
+           signal: { ...p.signal }, alarm,
+           meldungen: p.meldungen.map((x) => ({ ...x })), quittSeq: p.quittSeq };
+}
+
+function meldungSetzen(p, m) {
+  if (p.protokoll && !p.meldungen.some((x) => x.id === m.id && x.art === m.art)) p.protokoll.unshift({ zeit: p.zeit, art: m.art, text: m.text });
+  p.meldungen = p.meldungen.filter((x) => x.id !== m.id).concat([m]);
+}
+
+function mitternachtPruefen(p) {
+  const offen = p.meldungen.some((m) => m.id === 'mitternacht');
+  if (DialLogik.laeuft(p.zustand) && gekappt(p) && !p.abgelehnt) {
+    if (!offen) {
+      meldungSetzen(p, { id: 'mitternacht', art: 'frage', text: `Verlängern bis ca. ${uhr(p.zeit + geplanteMin(p))} Uhr?` });
+      signal(p, 'frage');
+      log('StampPLC: fragt nach, ob über ' + uhr(abschaltUhr(p)) + ' Uhr hinaus');
+    }
+  } else if (offen) p.meldungen = p.meldungen.filter((m) => m.id !== 'mitternacht');
+}
+
+function saunaabendEnde(p, grund, mitTon = true) {
+  p.zustand = 'trocknen'; p.trockenRest = 30; p.rest = 0; p.stossRest = 0;
+  p.meldungen = p.meldungen.filter((m) => m.id !== 'mitternacht' && m.id !== 'tuer');
+  if (mitTon) signal(p, 'ende');
+  log('StampPLC: ' + grund + ', Trocknungslauf');
+}
+
+function plcBefehl(p, b) {
+  p.quittSeq = b.seq;
+  const laeuft = DialLogik.laeuft(p.zustand);
+  if (EINSTELLUNGEN.includes(b.art) && p.einstellungen !== 'offen') { log('StampPLC lehnt ab: Einstellungen gesperrt'); return; }
+  switch (b.art) {
+    case 'start':
+      if (!p.kette) { log('StampPLC lehnt Start ab: Sicherheitskette offen'); return; }
+      if (!regelOk(p)) { log('StampPLC lehnt Start ab: Regelfühler SHT40 fehlt'); return; }
+      Object.assign(p, { zustand: 'aufheizen', rest: p.dauer, trockenRest: 0, verlauf: [], uhr: 0, energie: 0, energieAufheizen: null,
+        aufheizEnde: null, startTemp: regelwert(p), freigabe: false, abgelehnt: false, bereitMin: null, bereitMax: null,
+        bereitZeit: 0, bereitAn: 0, takte: { an: [], aus: [] }, schaltspiele: 0, seitSchalt: 99, tuerStumm: false });
+      p.meldungen = p.meldungen.filter((m) => m.id !== 'tuerAus' && m.id !== 'sht40');
+      log('StampPLC: Saunaabend gestartet, Saunazeit zählt ab Bereit');
+      mitternachtPruefen(p); break;
+    case 'stopp':
+      if (laeuft) saunaabendEnde(p, 'Saunaabend beendet', false);
+      else if (p.zustand === 'trocknen') { p.zustand = 'aus'; p.trockenRest = 0; log('StampPLC: Trocknungslauf abgebrochen'); }
+      break;
+    case 'soll': p.soll = b.wert; break;
+    case 'dauer': p.dauer = b.wert; p.abgelehnt = false; break;
+    case 'rest': p.rest = Math.min(360, b.wert); p.abgelehnt = false; mitternachtPruefen(p); break;
+    case 'fuehler': if (!laeuft) p.fuehler = b.wert; else log('StampPLC lehnt ab: heizt gerade'); break;
+    case 'co2Stufe1': p.co2Stufe1 = Math.min(b.wert, p.co2Stufe2 - 100); break;
+    case 'co2Stufe2': p.co2Stufe2 = Math.max(b.wert, p.co2Stufe1 + 100); break;
+    case 'probe': case 'stossDauer': case 'tuerWarnung': case 'preis': case 'hystOben': case 'hystUnten': case 'lautstaerke': case 'tonart': p[b.art] = b.wert; break;
+    case 'tuerAus': p.tuerAus = Math.max(b.wert, p.tuerWarnung + 1); break;
+    case 'abschalt': p.abschalt = b.wert; p.abgelehnt = false; mitternachtPruefen(p); break;
+    case 'stoss': p.stossRest = p.stossDauer; log('StampPLC: Stoßlüften ' + p.stossDauer + ' min, beide Lüfter'); break;
+    case 'entsperren': p.einstellungen = b.code === CODE ? 'offen' : 'falsch'; log('StampPLC: Code ' + (b.code === CODE ? 'richtig' : 'falsch')); break;
+    case 'sperren': p.einstellungen = 'gesperrt'; break;
+    case 'ablehnen':
+      if (b.id === 'mitternacht') {
+        p.abgelehnt = true; p.meldungen = p.meldungen.filter((x) => x.id !== 'mitternacht');
+        log('StampPLC: endet um ' + uhr(abschaltUhr(p)) + ' Uhr');
+      }
+      break;
+    case 'quittieren': {
+      const m = p.meldungen.find((x) => x.id === b.id);
+      if (!m) break;
+      if (m.id === 'mitternacht') {
+        p.freigabe = true; p.meldungen = p.meldungen.filter((x) => x.id !== 'mitternacht');
+        log('StampPLC: über ' + uhr(abschaltUhr(p)) + ' Uhr hinaus freigegeben'); break;
+      }
+      if (m.id === 'tuer') { p.tuerStumm = true; meldungSetzen(p, { ...m, art: 'hinweis' }); log('StampPLC: Tür-Warnton aus, Hinweis bleibt'); break; }
+      const ursacheBesteht = m.id === 'kette' && !p.kette;
+      if (ursacheBesteht && m.art === 'stoerung') {
+        meldungSetzen(p, { ...m, text: m.grundtext + ' – Ursache besteht noch.' });
+        log('StampPLC: Quittieren abgelehnt, Ursache besteht');
+      } else {
+        p.meldungen = p.meldungen.filter((x) => x.id !== b.id);
+        if (p.zustand === 'stoerung' && !p.meldungen.some((x) => x.art === 'stoerung')) { p.zustand = 'trocknen'; p.trockenRest = 30; }
+        log('StampPLC: Meldung „' + m.id + '“ gelöscht');
+      }
+      break;
+    }
+  }
+}
+
+function plcSchritt(p, min) {
+  if (min === 0) return;
+  if (DialLogik.laeuft(p.zustand) && !p.freigabe && bisAbschalt(p) <= min) {
+    p.zeit = (p.zeit + min) % 1440;
+    saunaabendEnde(p, 'Abschaltzeit ' + uhr(abschaltUhr(p)) + ' Uhr erreicht');
+  } else p.zeit = (p.zeit + min) % 1440;
+
+  // Tür
+  if (p.tuer === 'offen') p.tuerOffenMin += min; else { p.tuerOffenMin = 0; p.tuerStumm = false; }
+  if (DialLogik.laeuft(p.zustand) && p.tuer === 'offen') {
+    if (p.tuerOffenMin >= p.tuerAus) {
+      saunaabendEnde(p, 'Tür ' + p.tuerAus + ' min offen, Ofen aus');
+      meldungSetzen(p, { id: 'tuerAus', art: 'warnung', text: `Ofen aus: Die Tür war ${p.tuerAus} min offen.` });
+    } else if (p.tuerOffenMin >= p.tuerWarnung) {
+      const neu = !p.meldungen.some((m) => m.id === 'tuer');
+      meldungSetzen(p, { id: 'tuer', art: p.tuerStumm ? 'hinweis' : 'warnung',
+        text: `Tür seit ${Math.floor(p.tuerOffenMin)} min offen. Bitte schließen, sonst geht der Ofen nach ${p.tuerAus} min aus.` });
+      if (neu) log('StampPLC: Tür-Warnung');
+    }
+  }
+  if (p.tuer === 'zu') p.meldungen = p.meldungen.filter((m) => m.id !== 'tuer');
+  const laeuft = DialLogik.laeuft(p.zustand);
+
+  // Regelschütz K2: Zweipunkt mit Hysterese, Mindesttakt 5 min
+  const r = regelwert(p);
+  p.seitSchalt += min;
+  let k2 = p.k2;
+  if (!laeuft || !p.kette || r === null) k2 = false;
+  else if (p.zustand === 'aufheizen') k2 = true;
+  else if (p.k2 && r >= p.soll + p.hystOben && p.seitSchalt >= (p.taktMin || TAKT_MIN)) k2 = false;
+  else if (!p.k2 && r <= p.soll - p.hystUnten && p.seitSchalt >= (p.taktMin || TAKT_MIN)) k2 = true;
+  if (k2 !== p.k2) {
+    if (p.zustand === 'bereit' && p.bereitZeit >= p.seitSchalt) (p.k2 ? p.takte.an : p.takte.aus).push(p.seitSchalt);
+    if (k2) p.schaltspiele++;
+    p.k2 = k2; p.seitSchalt = 0;
+  }
+
+  p.ist += p.k2 ? 1.3 * min : -Math.max(0.05, (p.ist - 20) * 0.01) * min;
+  if (p.ist < 20) p.ist = 20;
+  p.leistung = p.k2 ? 11 : 0;
+  p.energie += (p.leistung * min) / 60;
+  if (p.zustand === 'aufheizen' && r !== null && regelwert(p) >= p.soll - p.hystUnten) {
+    p.zustand = 'bereit'; p.aufheizEnde = Math.round(p.uhr); p.energieAufheizen = p.energie;
+    signal(p, 'bereit');
+    log('StampPLC: Solltemperatur erreicht nach ' + p.aufheizEnde + ' min, Saunazeit läuft');
+  }
+  if (p.zustand === 'bereit') {
+    p.bereitZeit += min; if (p.k2) p.bereitAn += min;
+    const rw = regelwert(p);
+    p.bereitMax = p.bereitMax === null ? rw : Math.max(p.bereitMax, rw);
+    if (p.bereitZeit > 10) p.bereitMin = p.bereitMin === null ? rw : Math.min(p.bereitMin, rw);
+  }
+  if (laeuft || p.zustand === 'trocknen') {
+    const vorher = Math.floor(p.uhr);
+    p.uhr += min;
+    if (Math.floor(p.uhr) > vorher) p.verlauf.push(messwerte(p));
+  }
+  if (DialLogik.laeuft(p.zustand)) {
+    if (p.zustand === 'bereit') p.rest -= min;
+    p.co2 += (p.stufe === 0 ? 15 : p.stufe === 1 ? -5 : -40) * min;
+    p.ah = Math.max(6, p.ah + (p.stufe === 0 ? 0.15 : p.stufe === 1 ? 0.05 : -0.1) * min);
+    if (p.rest <= 0) saunaabendEnde(p, 'Saunazeit abgelaufen');
+  } else {
+    p.co2 += (450 - p.co2) * Math.min(1, 0.05 * min);
+  }
+  if (p.zustand === 'trocknen' || p.zustand === 'stoerung') {
+    p.trockenRest -= min; p.ah = Math.max(8, p.ah - 0.3 * min);
+    if (p.zustand === 'trocknen' && p.trockenRest <= 0) { p.zustand = 'aus'; p.trockenRest = 0; log('StampPLC: Trocknungslauf fertig'); }
+  }
+  const warStoss = p.stossRest > 0;
+  p.stossRest = Math.max(0, p.stossRest - min);
+  if (warStoss && p.stossRest === 0) log('StampPLC: Stoßlüften vorbei, Automatik übernimmt');
+  if (p.stossRest > 0 || p.zustand === 'trocknen' || p.zustand === 'stoerung') p.stufe = 2;
+  else if (p.zustand === 'aufheizen' || !DialLogik.laeuft(p.zustand)) p.stufe = 0;
+  else p.stufe = p.co2 > p.co2Stufe2 ? 2 : p.co2 > p.co2Stufe1 ? 1 : 0;
+  if (p.co2 > 2000 && !p.meldungen.some((m) => m.id === 'co2')) {
+    meldungSetzen(p, { id: 'co2', art: 'warnung', text: 'CO₂ hoch (' + Math.round(p.co2) + ' ppm). Lüftung läuft auf Stufe 2.' });
+    signal(p, 'warnung');
+  }
+  if (p.co2 < 1200) p.meldungen = p.meldungen.filter((m) => m.id !== 'co2');
+  mitternachtPruefen(p);
+}
+
+/* ============================================================
+   Seite (Hülle) – alles darunter ist wegwerfbar
+   ============================================================ */
+let dial = DialLogik.anfang();
+let plc = plcAnfang();
+let pause = false;
+let leise = false;
+let vorher = { plc: {}, dial: {} };
+const logZeilen = [];
+
+function log(text) { logZeilen.unshift(text); logZeilen.length = Math.min(logZeilen.length, 80); }
+
+/* ---------- Töne (Buzzer) ---------- */
+// [Hz, Sekunden, optional Ziel-Hz für einen Gleitton]; 0 Hz = Pause
+const TOENE = {
+  tick:     { name: 'Tick', wann: 'Drehen', von: 'Dial', bedien: true,
+              v: { A: [[2400, 0.012]], B: [[3200, 0.008]], C: [[1200, 0.012]] } },
+  klick:    { name: 'Klick', wann: 'Drücken oder Touch', von: 'Dial', bedien: true,
+              v: { A: [[1600, 0.035]], B: [[2000, 0.04, 1200]], C: [[1200, 0.025], [1800, 0.03]] } },
+  start:    { name: 'Start', wann: 'Halten erkannt, Saunaabend startet', von: 'Dial', bedien: true,
+              v: { A: [[880, 0.08], [1320, 0.12]], B: [[300, 0.25, 1200], [0, 0.03], [1600, 0.08]], C: [[523, 0.1], [659, 0.1], [784, 0.2]] } },
+  stopp:    { name: 'Stopp', wann: 'Halten erkannt, Saunaabend endet', von: 'Dial', bedien: true,
+              v: { A: [[1320, 0.08], [880, 0.12]], B: [[1200, 0.3, 250]], C: [[784, 0.1], [659, 0.1], [523, 0.2]] } },
+  nein:     { name: 'Geht nicht', wann: 'Start gesperrt, Halten ohne Wirkung', von: 'Dial', bedien: true,
+              v: { A: [[300, 0.15]], B: [[180, 0.08], [0, 0.04], [180, 0.12]], C: [[440, 0.1], [330, 0.2]] } },
+  bereit:   { name: 'Temperatur erreicht', wann: 'Bereit, Saunazeit läuft', von: 'StampPLC',
+              v: { A: [[660, 0.12], [880, 0.12], [1320, 0.25]],
+                   B: [[523, 0.06], [659, 0.06], [784, 0.06], [1047, 0.06], [1319, 0.06], [1568, 0.25]],
+                   C: [[659, 0.14], [784, 0.14], [0, 0.04], [784, 0.1], [1047, 0.45]] } },
+  ende:     { name: 'Saunaabend endet', wann: 'Saunazeit oder Abschaltzeit erreicht', von: 'StampPLC',
+              v: { A: [[1320, 0.15], [880, 0.15], [660, 0.3]], B: [[1400, 0.6, 180]], C: [[1047, 0.2], [784, 0.2], [659, 0.2], [523, 0.5]] } },
+  frage:    { name: 'Rückfrage', wann: 'Über 00:00 Uhr hinaus verlängern?', von: 'StampPLC',
+              v: { A: [[1000, 0.1], [0, 0.08], [1000, 0.1]], B: [[700, 0.1], [0, 0.03], [1000, 0.18, 1500]], C: [[523, 0.12], [659, 0.12], [587, 0.3, 700]] } },
+  warnung:  { name: 'Warnung', wann: 'CO₂ hoch, Fühler fehlt – einmal', von: 'StampPLC',
+              v: { A: [[1800, 0.15], [0, 0.1], [1800, 0.15]], B: [[1200, 0.1], [0, 0.05], [800, 0.2]], C: [[988, 0.12], [784, 0.12], [988, 0.12], [784, 0.2]] } },
+  tuer:     { name: 'Tür offen', wann: 'alle 4 s, bis quittiert oder Tür zu', von: 'StampPLC',
+              v: { A: [[2200, 0.12], [0, 0.08], [2200, 0.12], [0, 0.08], [2200, 0.12]],
+                   B: [[260, 0.05], [0, 0.09], [260, 0.05], [0, 0.3], [260, 0.05], [0, 0.09], [260, 0.05]],
+                   C: [[880, 0.3], [698, 0.55]] } },
+  stoerung: { name: 'Störung', wann: 'alle 4 s, bis quittiert', von: 'StampPLC',
+              v: { A: [[600, 0.3], [400, 0.3], [600, 0.3]], B: [[400, 0.25, 1000], [1000, 0.25, 400], [400, 0.25, 1000], [1000, 0.25, 400]],
+                   C: [[523, 0.2], [494, 0.2], [466, 0.2], [440, 0.6, 400]] } },
+};
+const VARIANTEN = { A: 'A nüchtern', B: 'B 8-Bit', C: 'C Melodie' };
+const LAUT = ['aus', 'leise', 'mittel', 'laut'];
+const TONARTEN = ['nüchtern', '8-Bit', 'Melodie'];
+const tonVariante = () => 'ABC'[dial.plc ? dial.plc.tonart : 0];
+let audio = null, letzterTon = 0;
+
+/** Spielt einen Ton; ohne Variante in der eingestellten Tonart, mit Variante als Hörprobe (immer laut). */
+function spiele(art, variante) {
+  const t = TOENE[art];
+  if (!t) return;
+  const probe = variante !== undefined;
+  const stufe = probe ? 3 : dial.plc ? dial.plc.lautstaerke : 2;
+  if (!probe && !t.bedien) log('♪ ' + t.name);
+  const anz = document.getElementById('tonanzeige');
+  anz.textContent = '♪ ' + t.name + (probe ? ' · ' + VARIANTEN[variante] : t.bedien && stufe === 0 ? ' (stumm)' : '');
+  clearTimeout(spiele.timer); spiele.timer = setTimeout(() => (anz.textContent = ''), 1500);
+  if ((!probe && !document.getElementById('toene').checked) || typeof AudioContext === 'undefined') return;
+  const lautheit = t.bedien ? [0, 0.012, 0.03, 0.06][stufe] : 0.09;
+  if (!lautheit) return;
+  audio = audio || new AudioContext();
+  let zeit = audio.currentTime + 0.01;
+  for (const [hz, dauer, bis] of t.v[variante || tonVariante()]) {
+    if (hz > 0) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(hz, zeit);
+      if (bis) o.frequency.linearRampToValueAtTime(bis, zeit + dauer);
+      g.gain.value = lautheit;
+      o.connect(g).connect(audio.destination); o.start(zeit); o.stop(zeit + dauer);
+    }
+    zeit += dauer;
+  }
+}
+
+/** Zeichnet die Tabelle des Tonlabors. */
+function tonlaborZeigen() {
+  const zeilen = Object.entries(TOENE).map(([k, t]) => `<tr><td><b>${t.name}</b><div class="klein">${t.wann}</div></td>
+    <td class="klein">${t.von}<br>${t.bedien ? 'Lautstärke einstellbar' : 'immer laut'}</td>
+    ${Object.keys(VARIANTEN).map((v) => `<td><button onclick="spiele('${k}','${v}')">▶</button></td>`).join('')}</tr>`).join('');
+  document.getElementById('tonlabor').innerHTML = `<table class="toene"><tr><th>Ereignis</th><th>von</th>
+    ${Object.values(VARIANTEN).map((n) => `<th>${n}</th>`).join('')}</tr>${zeilen}</table>`;
+}
+
+function d(ev) {
+  dial = DialLogik.reduce(dial, ev);
+  if (dial.notiz && !leise) log('Dial: ' + dial.notiz);
+  if (dial.ton.nr !== letzterTon) { letzterTon = dial.ton.nr; if (!leise) spiele(dial.ton.art, dial.ton.variante || undefined); }
+}
+
+function eingabe(typ, richtung) {
+  d({ typ, richtung });
+  zeichnen();
+}
+
+function abfrage(simMin, ms = 500) {
+  if (plc.busOk && dial.befehl && dial.befehl.seq > plc.quittSeq) plcBefehl(plc, dial.befehl);
+  plcSchritt(plc, simMin);
+  if (plc.busOk) d({ typ: 'master', register: plcRegister(plc) });
+  d({ typ: 'zeit', ms });
+  suZeit(ms, simMin);
+}
+
+function vorspulen(min) {
+  leise = true;
+  for (let i = 0; i < min * 2 - 1; i++) abfrage(0.5);
+  leise = false;
+  abfrage(0.5);
+  log('— ' + min + ' min vorgespult —');
+  zeichnen();
+}
+
+function warteEcht(sekunden) {
+  for (let i = 0; i < sekunden * 2; i++) abfrage(0);
+  zeichnen();
+}
+
+const welt = {
+  bus() { plc.busOk = !plc.busOk; log(plc.busOk ? 'Welt: Bus wieder verbunden' : 'Welt: Bus getrennt'); zeichnen(); },
+  tuer() { plc.tuer = plc.tuer === 'zu' ? 'offen' : 'zu'; log('Welt: Tür ' + plc.tuer); zeichnen(); },
+  stb() {
+    plc.kette = !plc.kette;
+    if (!plc.kette) {
+      const grund = 'Sicherheitskette offen, Ofen aus. STB am Ofen prüfen und von Hand zurücksetzen.';
+      if (DialLogik.laeuft(plc.zustand)) { plc.zustand = 'stoerung'; plc.rest = 0; plc.trockenRest = 30; }
+      meldungSetzen(plc, { id: 'kette', art: 'stoerung', text: grund, grundtext: grund });
+      log('Welt: STB ausgelöst');
+    } else log('Welt: STB von Hand zurückgesetzt');
+    zeichnen();
+  },
+  co2() {
+    plc.co2 = 2400;
+    meldungSetzen(plc, { id: 'co2', art: 'warnung', text: 'CO₂ hoch (2400 ppm). Lüftung läuft auf Stufe 2.' });
+    signal(plc, 'warnung');
+    log('Welt: CO₂ steigt auf 2400 ppm'); zeichnen();
+  },
+  sht() {
+    plc.shtOk = !plc.shtOk;
+    if (!plc.shtOk) {
+      if (plc.fuehler === 'sht40' && DialLogik.laeuft(plc.zustand)) {
+        const grund = 'Regelfühler SHT40 antwortet nicht – Ofen aus. Zum Weitersaunieren in den Einstellungen Pt1000 wählen und neu starten.';
+        plc.zustand = 'stoerung'; plc.rest = 0; plc.trockenRest = 30;
+        meldungSetzen(plc, { id: 'sht40', art: 'stoerung', text: grund, grundtext: grund });
+      } else {
+        meldungSetzen(plc, { id: 'sht40', art: 'warnung', text: plc.fuehler === 'sht40'
+          ? 'SHT40 oberste Bank antwortet nicht. Starten nur mit Pt1000 als Regelfühler (Einstellungen).'
+          : 'SHT40 oberste Bank antwortet nicht. Geregelt wird weiter über den Pt1000.' });
+        signal(plc, 'warnung');
+      }
+    } else plc.meldungen = plc.meldungen.filter((m) => m.id !== 'sht40' || m.art === 'stoerung');
+    log(plc.shtOk ? 'Welt: SHT40 wieder da' : 'Welt: SHT40 fällt aus');
+    zeichnen();
+  },
+};
+
+/* ---------- Darstellung des runden Displays ---------- */
+const NAMEN = { aus: 'Aus', aufheizen: 'Aufheizen', bereit: 'Bereit', trocknen: 'Trocknungslauf', stoerung: 'Störung' };
+const MENUES = { einstellungen: 'Einstellungen', messwerte: 'Messwerte', statistik: 'Statistik' };
+const FUEHLER = { pt1000: 'Pt1000 über Ofen', sht40: 'SHT40 oberste Bank' };
+const hm = (min) => Math.floor(min / 60) + ':' + String(Math.round(min % 60)).padStart(2, '0') + ' h';
+const uhrText = (min) => uhr(min) + ' Uhr';
+const grad = (p) => (p.ist === null ? '–' : p.ist);
+const zahl = (v, n = 1) => (v === null ? '–' : v.toLocaleString('de-AT', { maximumFractionDigits: n }));
+
+// Seitenpunkte im Bogen oben, innerhalb des Fortschrittsbogens
+function punkteOben(anzahl, aktiv) {
+  const radius = 95, schritt = 12 / radius, start = -Math.PI / 2 - ((anzahl - 1) * schritt) / 2;
+  return Array.from({ length: anzahl }, (_, i) => {
+    const w = start + i * schritt;
+    return `<span class="punkt${i === aktiv ? ' an' : ''}" style="left:${(120 + radius * Math.cos(w)).toFixed(1)}px;top:${(120 + radius * Math.sin(w)).toFixed(1)}px"></span>`;
+  }).join('');
+}
+
+const FELDER = {
+  co2Stufe1:   { label: 'CO₂ ab hier Stufe 1', fmt: (v) => v, einheit: 'ppm' },
+  co2Stufe2:   { label: 'CO₂ ab hier Stufe 2', fmt: (v) => v, einheit: 'ppm' },
+  probe:       { label: 'CO₂-Probe alle', fmt: (v) => v, einheit: 'min' },
+  stossDauer:  { label: 'Stoßlüften dauert', fmt: (v) => v, einheit: 'min' },
+  abschalt:    { label: 'Spätestens aus um', fmt: (v) => uhrText((v + 720) % 1440), einheit: 'später nur nach Rückfrage' },
+  preis:       { label: 'Strompreis', fmt: (v) => v, einheit: 'ct/kWh' },
+  tuerWarnung: { label: 'Tür offen: Warnton nach', fmt: (v) => v, einheit: 'min' },
+  tuerAus:     { label: 'Tür offen: Ofen aus nach', fmt: (v) => v, einheit: 'min' },
+  hystOben:    { label: 'Ofen aus bei', fmt: (v) => '+' + zahl(v) + '°', einheit: 'über Soll' },
+  hystUnten:   { label: 'Ofen wieder ein bei', fmt: (v) => '−' + zahl(v) + '°', einheit: 'unter Soll · ab hier „Bereit“' },
+  tonart:      { label: 'Tonart', fmt: (v) => TONARTEN[v], einheit: 'für alle Töne · Drehen spielt Probe' },
+  lautstaerke: { label: 'Lautstärke Bedientöne', fmt: (v) => LAUT[v], einheit: 'Warnungen und Alarme immer laut' },
+};
+
+// Bogen von der linken bis zur rechten Oberkante der Taste, über oben herum.
+const BOGEN_ANFANG = 180 - Math.asin(66 / 112) * 180 / Math.PI;
+const BOGEN_WINKEL = 360 - 2 * (BOGEN_ANFANG - 90);
+function ring(anteil, farbe) {
+  const r = 112, u = 2 * Math.PI * r, a = Math.max(0, Math.min(1, anteil)), bogen = u * BOGEN_WINKEL / 360;
+  return `<svg class="ring" viewBox="0 0 240 240">
+    <circle cx="120" cy="120" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${bogen} ${u}" transform="rotate(${BOGEN_ANFANG} 120 120)"/>
+    <circle cx="120" cy="120" r="${r}" fill="none" stroke="${farbe}" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${bogen * a} ${u}" transform="rotate(${BOGEN_ANFANG} 120 120)"/></svg>`;
+}
+
+function diagramm(werte, soll, farbe) {
+  const b = 164, h = 52, gueltig = werte.filter((v) => v !== null);
+  if (gueltig.length < 2) return `<div class="achse" style="left:0;right:0;top:120px;text-align:center">noch kein Verlauf</div>`;
+  let min = Math.min(...gueltig, soll ?? Infinity), max = Math.max(...gueltig, soll ?? -Infinity);
+  if (max - min < 1) { max += 1; min -= 1; }
+  const x = (i) => (i / (werte.length - 1)) * b, y = (v) => h - ((v - min) / (max - min)) * h;
+  const punkte = werte.map((v, i) => (v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(' ');
+  const sollLinie = soll == null ? '' : `<line x1="0" x2="${b}" y1="${y(soll)}" y2="${y(soll)}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
+  return `<svg class="diagramm" width="${b}" height="${h}" viewBox="0 0 ${b} ${h}" style="overflow:visible">${sollLinie}
+    <polyline points="${punkte}" fill="none" stroke="${farbe}" stroke-width="2" stroke-linejoin="round"/></svg>
+    <div class="achse" style="left:4px;width:30px;text-align:right;top:96px">${Math.round(max)}</div>
+    <div class="achse" style="left:4px;width:30px;text-align:right;top:144px">${Math.round(min)}</div>`;
+}
+
+let haltAnteil = 0;
+const LUEFTER_FORM = [0, 120, 240].map((w) => `<path transform="rotate(${w})" d="M0 -1.5C3 -3 3.5 -9 0 -9.5C-3 -9.5 -3 -5 -1.5 -1Z"/>`).join('');
+// Negative Verzögerung hält die Phase, obwohl der Bildschirm alle 0,5 s neu aufgebaut wird.
+const phase = (s) => `animation-delay:-${(performance.now() % (s * 1000)) / 1000}s`;
+const luefter = (an, dauer) => `<svg class="luefter${dauer ? ' dreht' : ''}" style="${dauer ? 'animation-duration:' + dauer + 's;' + phase(dauer) : ''}" width="13" height="13" viewBox="-10 -10 20 20" fill="${an ? '#3cc' : '#555'}">${LUEFTER_FORM}<circle r="2"/></svg>`;
+const luefterAnzeige = (p, animiert) => {
+  const d = animiert ? (p.stufe === 2 ? 0.62 : 1.1) : 0;
+  return animiert ? luefter(p.stufe >= 1, p.stufe >= 1 && d) + luefter(p.stufe === 2, p.stufe === 2 && d)
+    : p.stufe === 0 ? luefter(false) : luefter(true) + (p.stufe === 2 ? luefter(true) : '');
+};
+const flamme = (an) => `<svg width="18" height="24" viewBox="-9 -13 18 25"><g class="${an ? 'flackert' : ''}" style="${an ? phase(0.7) : ''}"><path fill="${an ? '#e8742a' : '#555'}" d="M1 -13C5 -6 7 -2 7 4A7 7 0 0 1 -7 4C-7 -1 -3 -6 1 -13Z"/>${an ? '<path fill="#ffd24a" d="M1 -2C3 1 3.5 3 3.5 6A3.5 3.5 0 0 1 -3.5 6C-3.5 3 -1 1 1 -2Z"/>' : ''}</g></svg>`;
+const grossMitSymbolen = (grossHtml, p) => `<div class="grossZeile"><span class="symbol">${flamme(p.leistung > 0)}</span>${grossHtml}<span class="symbol luefterGross">${luefterAnzeige(p, true)}</span></div>`;
+const klima = (p) => `Feuchte ${p.feuchte === null ? '–' : p.feuchte} % · CO₂ ${p.co2} ppm`;
+
+const FARBEN = {
+  uebersicht: ['#000', '#3a3a3a'], start: ['#0c2814', '#1f7a3a'], soll: ['#2c1505', '#c25a12'],
+  dauer: ['#0a1a30', '#2366b8'], rest: ['#0a1a30', '#2366b8'], trocknen: ['#0a1a30', '#2366b8'],
+  lueftung: ['#052626', '#1a8a8a'], einstellungen: ['#1a1e24', '#56626e'], messwerte: ['#0f1c26', '#3f6f8f'],
+  statistik: ['#1e1b0a', '#8a7a2a'], menue_einstellungen: ['#1a1e24', '#56626e'], menue_messwerte: ['#0f1c26', '#3f6f8f'],
+  menue_statistik: ['#1e1b0a', '#8a7a2a'], stoerung: ['#7a1010', '#c42a2a'], warnung: ['#6e4a06', '#c48a12'], frage: ['#2a1240', '#8a44c8'], hinweis: ['#0a1a30', '#2f7ad8'],
+};
+
+function screenHtml() {
+  const s = dial, p = s.plc;
+  const taste = (text, farbe) => text ? `<div class="taste" style="background:${farbe}d0">${text}<div class="pfeil">▼</div></div>` : '';
+  if (!p) return { klasse: 'offline', html: `<div class="mitte"><div class="mittel">Startet …</div><div class="klein">wartet auf StampPLC</div></div>` };
+  if (!DialLogik.verbunden(s))
+    return { klasse: 'blink-warnung', html: `<div class="mitte"><div style="font-size:30px">⚠</div><div class="mittel">Keine Verbindung</div>
+      <div class="klein">Der Saunaabend läuft am Verteiler weiter.</div><div class="hint">seit ${Math.round(s.seitMaster / 1000)} s</div></div>` };
+  if (s.gedimmt)
+    return { klasse: 'dimm', html: `<div class="mitte" style="opacity:.35"><div class="mittel">${grad(p)} °C</div><div class="hint">Drehen oder Drücken weckt</div></div>` };
+
+  const liste = DialLogik.seiten(s);
+  const seite = liste[s.seite];
+  const startHalten = seite === 'start' && !s.menue && !DialLogik.laeuft(p.zustand);
+  const halte = haltAnteil > 0 ? ring(haltAnteil, startHalten ? '#4c4' : '#e33') : '';
+  const kopf = (text) => `<div class="kopf">${text}</div>`;
+
+  const m = DialLogik.offeneMeldung(s);
+  if (m && m.art === 'frage') {
+    const [bg, tf] = FARBEN.frage;
+    const warte = s.befehl && (s.befehl.art === 'quittieren' || s.befehl.art === 'ablehnen');
+    const abschalt = uhrText((p.abschalt + 720) % 1440);
+    return { bg, html: halte + kopf('Abschaltzeit') + `<div class="mitte"><div class="mittel" style="font-size:20px">Ende um ${abschalt}</div>
+      <div class="klein" style="color:#fff;font-size:13px">${m.text}</div>
+      <div class="hint" style="color:#ddd">${warte ? 'wird übernommen …' : 'Drehen: nein, Ende um ' + abschalt}</div></div>` + taste(warte ? '' : 'Verlängern', tf) };
+  }
+  if (m) {
+    const [bg, tf] = FARBEN[m.art];
+    const warte = s.befehl && s.befehl.art === 'quittieren';
+    return { klasse: m.art === 'stoerung' ? 'blink-stoerung' : 'blink-warnung', bg, html: halte + kopf(m.art === 'stoerung' ? '⚠ Störung' : 'Warnung') + `<div class="mitte">
+      <div style="font-size:14.5px;font-weight:600">${m.text}</div>${warte ? '<div class="hint" style="color:#fff">wird quittiert …</div>' : ''}</div>`
+      + taste(warte ? '' : m.id === 'tuer' ? 'Ton aus' : 'Quittieren', tf) };
+  }
+
+  const farbschluessel = s.menue ? 'menue_' + s.menue : seite;
+  const [bg, tf] = FARBEN[farbschluessel] || FARBEN.uebersicht;
+  const punkte = punkteOben(liste.length, s.seite);
+  const menueKopf = s.menue ? kopf(MENUES[s.menue]) : '';
+
+  if (s.pin) {
+    const anzeige = [0, 1, 2, 3].map((i) => i < s.pin.ziffern.length ? '•' : i === s.pin.ziffern.length ? `<span class="edit">${s.pin.aktuell}</span>` : '_').join(' ');
+    return { bg, html: halte + kopf('Einstellungen') + `<div class="mitte"><div class="label">Code</div><div class="gross" style="letter-spacing:4px">${anzeige}</div>
+      <div class="hint">Drehen: Ziffer wählen</div></div>` + taste(s.pin.ziffern.length === 3 ? 'OK' : 'Weiter', tf) };
+  }
+
+  let tastentext = '';
+  const gross = (text, edit) => `<div class="gross${edit ? ' edit' : ''}" style="${String(text).length > 6 ? 'font-size:38px' : ''}">${text}</div>`;
+  const wert = (feld, anzeige, fmt, zusatz = '') => {
+    const z = zusatz ? `<div class="klein">${zusatz}</div>` : '';
+    if (s.edit && s.edit.feld === feld) { tastentext = 'OK'; return gross(fmt(s.edit.wert), true) + z + `<div class="hint">Drehen: ändern</div>`; }
+    const wartet = s.befehl && s.befehl.art === feld;
+    tastentext = wartet ? '' : 'Ändern';
+    return gross(fmt(anzeige)) + z + (wartet ? '<div class="hint">wird übernommen …</div>' : '');
+  };
+  const tuerZeile = p.tuer === 'offen' ? `<div class="klein" style="color:${p.meldungen.some((x) => x.id === 'tuer' && x.art === 'hinweis') ? '#7ab4ff' : '#f88'}">Tür offen${p.tuerOffenMin ? ' · ' + p.tuerOffenMin + ' min' : ''}</div>` : '';
+
+  let inhalt = '', deko = '', kopfText = menueKopf;
+  switch (seite) {
+    case 'start':
+      kopfText = kopf(uhrText(p.uhrzeit));
+      inhalt = `<div class="label">${p.zustand === 'trocknen' ? 'Neuer Saunaabend' : 'Sauna aus'}</div>${grossMitSymbolen(gross(grad(p) + '°'), p)}
+        <div class="klein">${klima(p)}</div>
+        <div class="klein" style="color:#fff">${p.soll} °C · ${hm(p.dauer)}</div>${tuerZeile}
+        ${p.startSperre ? '<div class="hint" style="color:#f88">⛔ ' + p.startSperre + '</div>' : s.befehl && s.befehl.art === 'start' ? '<div class="hint">startet …</div>' : ''}`;
+      tastentext = p.startSperre || (s.befehl && s.befehl.art === 'start') ? '' : 'Start · halten'; break;
+    case 'uebersicht': {
+      const heizt = p.zustand === 'aufheizen';
+      kopfText = kopf(uhrText(p.uhrzeit));
+      deko = heizt ? ring((p.ist - 20) / Math.max(1, p.soll - 20), 'var(--akzent)') : ring(p.rest / Math.max(1, p.dauer), '#4c4');
+      const bis = p.ende === null ? '' : (heizt ? 'Ende ca. ' : 'bis ') + uhrText(p.ende);
+      inhalt = `<div class="label">${NAMEN[p.zustand]}</div>${grossMitSymbolen(gross(p.ist + '°'), p)}
+        <div class="klein">${klima(p)}</div>
+        <div class="klein" style="color:#fff">${heizt ? 'Soll ' + p.soll + ' °C' : 'noch ' + hm(p.rest)}</div>
+        ${tuerZeile || `<div class="klein">${bis}</div>`}`;
+      tastentext = 'Stopp · halten'; break;
+    }
+    case 'soll': inhalt = `<div class="label">Solltemperatur</div>` + wert('soll', p.soll, (v) => v + '°'); break;
+    case 'dauer': case 'rest': {
+      const v = s.edit && s.edit.feld === seite ? s.edit.wert : seite === 'dauer' ? p.dauer : p.rest;
+      const ende = p.zustand === 'aus' || (s.edit && s.edit.feld === seite) || p.ende === null ? p.uhrzeit + p.aufheizRestMin + v : p.ende;
+      const titel = seite === 'rest' && p.zustand === 'bereit' ? 'Restzeit' : 'Saunazeit ab Bereit';
+      inhalt = `<div class="label">${titel}</div>` + wert(seite, seite === 'dauer' ? p.dauer : p.rest, hm, 'Ende ca. ' + uhrText(ende)); break;
+    }
+    case 'lueftung': {
+      const wartet = s.befehl && s.befehl.art === 'stoss';
+      if (p.stossRest > 0) deko = ring(p.stossRest / Math.max(1, p.stossDauer), '#3cc');
+      inhalt = `<div class="label">Lüftung</div>${gross(p.stufe)}<div class="klein">${['aus', 'ein Lüfter', 'beide Lüfter'][p.stufe]}</div>
+        ${wartet ? '<div class="hint">wird übernommen …</div>' : p.stossRest > 0
+          ? `<div class="klein" style="color:#fff">Stoßlüften noch ${p.stossRest} min</div><div class="klein">bis ${uhrText(p.uhrzeit + p.stossRest)}</div>` : ''}`;
+      tastentext = wartet ? '' : p.stossRest > 0 ? 'Neu starten' : 'Stoßlüften'; break;
+    }
+    case 'messwerte': case 'statistik': case 'einstellungen': {
+      const icon = { messwerte: '📈', statistik: '📊', einstellungen: '⚙' }[seite];
+      inhalt = `<div style="font-size:30px">${icon}</div><div class="mittel">${MENUES[seite]}</div>`;
+      tastentext = seite === 'einstellungen' && p.einstellungen !== 'offen' ? 'Code' : 'Öffnen'; break;
+    }
+    case 'code':
+      if (p.einstellungen === 'falsch') { inhalt = `<div class="mittel" style="color:#f88">Code falsch</div>`; tastentext = 'Zurück'; }
+      else inhalt = `<div class="mittel">Code wird geprüft …</div>`;
+      break;
+    case 'fuehler': {
+      const gesperrt = DialLogik.laeuft(p.zustand);
+      if (s.edit && s.edit.feld === 'fuehler') {
+        inhalt = `<div class="label">Regelfühler</div><div class="mittel edit">${FUEHLER[s.edit.wert]}</div><div class="hint">Drehen: wechseln</div>`;
+        tastentext = 'OK';
+      } else {
+        const wartet = s.befehl && s.befehl.art === 'fuehler';
+        inhalt = `<div class="label">Regelfühler</div><div class="mittel">${FUEHLER[p.fuehler]}</div>
+          <div class="hint">${gesperrt ? '🔒 nur ohne Heizen' : wartet ? 'wird übernommen …' : 'Nach dem Wechsel Soll prüfen: Der Pt1000 misst etwa 20 °C mehr.'}</div>`;
+        tastentext = gesperrt || wartet ? '' : 'Ändern';
+      }
+      break;
+    }
+    case 'co2Stufe1': case 'co2Stufe2': case 'probe': case 'stossDauer': case 'abschalt': case 'tuerWarnung': case 'tuerAus': case 'preis':
+    case 'hystOben': case 'hystUnten': case 'lautstaerke': case 'tonart': {
+      const f = FELDER[seite];
+      inhalt = `<div class="label">${f.label}</div>` + wert(seite, p[seite], f.fmt, f.einheit); break;
+    }
+    case 'zurueck':
+      inhalt = `<div class="mittel">Zurück</div>${s.menue === 'einstellungen' ? '<div class="hint">sperrt die Einstellungen wieder</div>' : ''}`;
+      tastentext = 'Zurück'; break;
+    case 'trocknen':
+      inhalt = `<div class="label">Trocknungslauf</div>${gross(Math.max(0, p.trockenRest) + '′')}
+        <div class="klein">${grad(p)} °C</div><div class="klein">${klima(p)}</div>`; tastentext = 'Stopp · halten'; break;
+    case 'stoerung':
+      inhalt = `<div class="label">Störung</div><div class="mittel">Ofen aus</div><div class="klein">Ofen ${zahl(p.ofen, 0)} °C</div><div class="klein">${klima(p)}</div>`; break;
+
+    case 'm_ofen': case 'm_sitz': case 'm_sitzRF': case 'm_boden': case 'm_bodenRF': case 'm_co2': case 'm_leistung': {
+      const t = (v, e) => (v === null ? '–' : zahl(v) + ' ' + e);
+      const M = {
+        m_ofen:     ['Temperatur über Ofen', t(p.ofen, '°C'), 'ofen', p.soll, '#e8742a', 'Pt1000 am EBYTE MA01', p.fuehler === 'pt1000' ? 'Regelfühler · Linie = Soll' : 'Linie = Soll'],
+        m_sitz:     ['Temperatur oberste Bank', t(p.sitz, '°C'), 'sitz', p.soll, '#e8a02a', 'SHT40 im XY-MD04', p.fuehler === 'sht40' ? 'Regelfühler · Linie = Soll' : 'Linie = Soll'],
+        m_sitzRF:   ['Feuchte oberste Bank', t(p.sitzRF, '%'), 'sitzRF', null, '#4aa8e8', 'SHT40 im XY-MD04', p.sitzAF === null ? '' : 'absolut ' + zahl(p.sitzAF) + ' g/m³'],
+        m_boden:    ['Temperatur Boden', t(p.boden, '°C'), 'boden', null, '#c8a070', 'SenseCAP S-CO2-03', 'Fühler max. 50 °C'],
+        m_bodenRF:  ['Feuchte Boden', t(p.bodenRF, '%'), 'bodenRF', null, '#6ac0e8', 'SenseCAP S-CO2-03', 'absolut ' + zahl(p.bodenAF) + ' g/m³'],
+        m_co2:      ['CO₂ Boden', t(p.co2, 'ppm'), 'co2', p.co2Stufe1, '#8ad06a', 'SenseCAP S-CO2-03', 'Linie = Schwelle Stufe 1'],
+        m_leistung: ['Ofenleistung', t(p.leistung, 'kW'), 'leistung', null, '#e85a5a', 'Energiezähler XTM024SD',
+                     p.strom.map((x) => zahl(x)).join(' / ') + ' A · ' + zahl(p.energie) + ' kWh'],
+      }[seite];
+      return { bg, html: halte + menueKopf + `
+        <div style="position:absolute;top:50px;left:0;right:0;text-align:center"><div class="label" style="margin-bottom:0">${M[0]}</div><div class="mittel">${M[1]}</div></div>
+        ${diagramm(p.verlauf.map((v) => v[M[2]]), M[3], M[4])}
+        <div class="achse" style="left:38px;top:155px">Start</div><div class="achse" style="right:38px;top:155px">jetzt · ${p.verlaufMin ? hm(p.verlaufMin) : '–'}</div>
+        <div style="position:absolute;top:172px;left:40px;right:40px;text-align:center;font-size:10px;color:#aaa;line-height:1.35">${M[5]}<br>${M[6]}</div>`
+        + punkte };
+    }
+    case 's_aufheizen': case 's_halten': case 's_quote': case 's_takt': case 's_schaltspiele': case 's_energie': {
+      const st = p.statistik;
+      const zeile = (k, v) => `<div style="display:flex;justify-content:space-between;width:150px;margin:3px auto"><span style="color:#bbb;font-size:14px">${k}</span><b style="font-size:20px">${v}</b></div>`;
+      const einfach = (label, wertText, unter, erkl = '') => `<div class="label">${label}</div>${gross(wertText)}<div class="klein">${unter}</div>${erkl ? `<div class="hint" style="max-width:170px">${erkl}</div>` : ''}`;
+      const quoteKw = st.einschaltquote === null ? null : (st.einschaltquote * 11) / 100;
+      const inhaltS = {
+        s_aufheizen: einfach('Aufheizzeit', st.aufheizMin === null ? (p.zustand === 'aufheizen' ? 'läuft' : '–') : hm(st.aufheizMin),
+                             st.aufheizRate === null ? '' : zahl(st.aufheizRate) + ' °C/min · ' + zahl(st.energieAufheizen) + ' kWh'),
+        s_halten:    einfach('Temperaturband', st.bereitMin === null ? '–' : st.bereitMin + '–' + st.bereitMax + '°',
+                             st.ueberschwingen === null ? '' : 'Überschwingen ' + (st.ueberschwingen >= 0 ? '+' : '') + st.ueberschwingen + ' °C'),
+        s_quote:     einfach('Wärmebedarf', quoteKw === null ? '–' : zahl(quoteKw) + ' kW',
+                             st.einschaltquote === null ? '' : 'Ofen ' + st.einschaltquote + ' % der Zeit an',
+                             'Verlust der Kabine beim Halten'),
+        s_takt:      `<div class="label">Ofen-Takt</div>${zeile('an', st.taktAn === null ? '–' : 'je ' + st.taktAn + ' min')}${zeile('aus', st.taktAus === null ? '–' : 'je ' + st.taktAus + ' min')}
+                      <div class="hint" style="max-width:170px">je Schaltung im Mittel, beim Halten</div>`,
+        s_schaltspiele: `<div class="label">Schaltspiele K2</div>${zeile('heute', st.schaltspiele)}${zeile('gesamt', st.schaltspieleGesamt.toLocaleString('de-AT'))}`,
+        s_energie:   einfach('Energie', zahl(p.energie) + ' kWh', '≈ ' + zahl(st.kosten, 2) + ' € bei ' + p.preis + ' ct/kWh'),
+      }[seite];
+      return { bg, html: halte + menueKopf + `<div class="mitte unterkopf">${inhaltS}</div>` + punkte };
+    }
+  }
+  return { bg, html: deko + halte + kopfText + `<div class="mitte${s.menue ? ' unterkopf' : ''}">${inhalt}</div>` + punkte + taste(tastentext, tf) };
+}
+
+/* ---------- Zustandstabellen ---------- */
+function tabelle(id, zeilen, alt) {
+  document.getElementById(id).innerHTML = zeilen.map(([k, v]) => {
+    const neu = alt[k] !== undefined && alt[k] !== v;
+    return `<tr><td>${k}</td><td class="${neu ? 'neu' : ''}">${v}</td></tr>`;
+  }).join('');
+  zeilen.forEach(([k, v]) => (alt[k] = v));
+}
+
+function zeichnen() {
+  const sc = screenHtml();
+  const el = document.getElementById('screen');
+  el.className = 'screen ' + (sc.klasse || '');
+  el.style.background = sc.bg || '';
+  el.innerHTML = sc.html;
+
+  const r = dial.plc;
+  const plcZeilen = r ? [
+    ['Zustand', NAMEN[r.zustand]], ['Uhrzeit', uhrText(r.uhrzeit)],
+    ['Ende', r.ende === null ? '–' : uhrText(r.ende) + (r.endeGeschaetzt ? ' (geschätzt)' : '') + (r.gekappt ? ' · Abschaltzeit' : '') + (r.freigabe ? ' · verlängert' : '')],
+    ['Regelwert / Soll', (r.ist ?? '–') + ' / ' + r.soll + ' °C (' + FUEHLER[r.fuehler] + ')'],
+    ['Saunazeit / Rest', hm(r.dauer) + ' / ' + hm(r.rest)], ['Trocknen noch', r.trockenRest + ' min'],
+    ['Temperatur Ofen / Bank / Boden', r.ofen + ' / ' + (r.sitz ?? '–') + ' / ' + r.boden + ' °C'],
+    ['Feuchte Bank / Boden', (r.sitzRF ?? '–') + ' / ' + r.bodenRF + ' % (' + r.bodenAF + ' g/m³)'], ['CO₂', r.co2 + ' ppm'],
+    ['Ofenleistung', r.leistung + ' kW · ' + r.energie + ' kWh'],
+    ['Lüftungsstufe', r.stufe + (r.stossRest > 0 ? ' (Stoßlüften, noch ' + r.stossRest + ' min)' : '')],
+    ['Tür', r.tuer + (r.tuer === 'offen' ? ' seit ' + r.tuerOffenMin + ' min' : '')],
+    ['Meldungen', r.meldungen.map((m) => m.art + ': ' + m.id).join(', ') || 'keine'],
+    ['Signal / Dauerton', (r.signal.art || '–') + ' Nr. ' + r.signal.seq + ' / ' + (r.alarm || '–')],
+    ['Einstellungen', r.einstellungen + ' · CO₂ ' + r.co2Stufe1 + '/' + r.co2Stufe2 + ' · Probe ' + r.probe + ' min · Stoß ' + r.stossDauer
+      + ' min · aus ' + uhr((r.abschalt + 720) % 1440) + ' Uhr · Tür ' + r.tuerWarnung + '/' + r.tuerAus + ' min · ' + r.preis + ' ct/kWh'
+      + ' · Hysterese +' + r.hystOben + '/−' + r.hystUnten + ' °C · Bedientöne ' + LAUT[r.lautstaerke] + ' · Tonart ' + TONARTEN[r.tonart]],
+    ['Verlauf', r.verlaufMin + ' Minutenwerte, ' + r.verlauf.length + ' Punkte'],
+    ['Quittiert bis Nr.', r.quittSeq],
+  ] : [['–', 'noch nichts empfangen']];
+  tabelle('t-plc', plcZeilen, vorher.plc);
+
+  const liste = DialLogik.seiten(dial);
+  tabelle('t-dial', [
+    ['Verbindung', DialLogik.verbunden(dial) ? 'ja' : 'nein (' + Math.round(dial.seitMaster / 1000) + ' s ohne Abfrage)'],
+    ['Menü / Seite', (dial.menue ? MENUES[dial.menue] : 'Hauptring') + ' · ' + (liste[dial.seite] || '–') + ' (' + (dial.seite + 1) + '/' + liste.length + ')'],
+    ['Einstellen', dial.edit ? dial.edit.feld + ' → ' + dial.edit.wert : '–'],
+    ['Code-Eingabe', dial.pin ? dial.pin.ziffern.length + ' von 4 Ziffern' : '–'],
+    ['Ohne Eingabe seit', Math.round(dial.ruhe / 1000) + ' s'],
+    ['Letzter Ton', dial.ton.art ? TOENE[dial.ton.art].name + ' (' + VARIANTEN[dial.ton.variante || tonVariante()] + ')' : '–'],
+    ['Gedimmt', dial.gedimmt ? 'ja' : 'nein'],
+  ], vorher.dial);
+  const b = dial.befehl;
+  tabelle('t-befehl', [
+    ['Offener Befehl', b ? b.art + (b.wert !== undefined ? ' = ' + b.wert : '') + (b.id ? ' ' + b.id : '') + (b.code ? ' ****' : '') : 'keiner'],
+    ['Befehl Nr.', b ? b.seq : dial.seq],
+  ], vorher.dial);
+
+  document.getElementById('log').innerHTML = logZeilen.map((z) => `<div>${z}</div>`).join('');
+  document.getElementById('b-bus').textContent = plc.busOk ? 'Bus trennen' : 'Bus verbinden';
+  document.getElementById('b-tuer').textContent = plc.tuer === 'zu' ? 'Tür öffnen' : 'Tür schließen';
+  document.getElementById('b-stb').textContent = plc.kette ? 'STB löst aus' : 'STB zurücksetzen';
+  document.getElementById('b-pause').textContent = pause ? 'Saunazeit läuft weiter' : 'Saunazeit anhalten';
+  document.getElementById('b-pause').className = pause ? 'an' : '';
+  suZeichnen();
+}
+
+/* ---------- Eingabegeräte (Klick und Touch wirken gleich) ---------- */
+const screen = document.getElementById('screen');
+let haltTimer = null, haltStart = 0, gehalten = false;
+screen.addEventListener('pointerdown', () => {
+  haltStart = Date.now(); gehalten = false;
+  haltTimer = setInterval(() => {
+    haltAnteil = (Date.now() - haltStart) / 2000;
+    if (haltAnteil >= 1) { clearInterval(haltTimer); haltTimer = null; haltAnteil = 0; gehalten = true; eingabe('halten'); }
+    else zeichnen();
+  }, 50);
+});
+const loslassen = () => {
+  if (!haltTimer) return;
+  clearInterval(haltTimer); haltTimer = null; haltAnteil = 0;
+  if (!gehalten) eingabe('druecken');
+};
+screen.addEventListener('pointerup', loslassen);
+screen.addEventListener('pointerleave', () => { if (haltTimer) { clearInterval(haltTimer); haltTimer = null; haltAnteil = 0; zeichnen(); } });
+document.getElementById('gehaeuse').addEventListener('wheel', (e) => { e.preventDefault(); eingabe('drehen', e.deltaY > 0 ? 1 : -1); }, { passive: false });
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'BUTTON' && e.key === ' ') return;
+  if (e.key === 'ArrowRight') eingabe('drehen', 1);
+  else if (e.key === 'ArrowLeft') eingabe('drehen', -1);
+  else if (e.key === ' ') { e.preventDefault(); eingabe('druecken'); }
+  else if (e.key === 'h' || e.key === 'H') eingabe('halten');
+});
+
+setInterval(() => { if (pause) abfrage(0, 0); else abfrage(0.5); zeichnen(); }, 500);
+
+/* ============================================================
+   Bedienung am StampPLC – die Frage dieses Prototyps.
+   Drei Tasten wie am Dial gedacht: A = links/hoch (Drehen links), B = OK (Drücken), C = rechts/runter (Drehen rechts).
+   B 2 s halten = Start/Stopp auf den Statusseiten. A 2 s halten = von überall zurück zum Status.
+   ============================================================ */
+const IP = (a) => a.join('.');
+const STATUSSEITEN = ['Übersicht', 'Messwerte', 'Anlage'];
+const KOPPELCODE = '482 913';
+
+function netzAnfang(p) {
+  Object.assign(p, {
+    netz: { link: true, dhcp: true, ip: [192, 168, 1, 40], maske: [255, 255, 255, 0], gw: [192, 168, 1, 1], dns: [192, 168, 1, 1], hostname: 'sauna' },
+    wlan: { modus: 'aus', hotspotRest: 0 }, sd: { da: true, frei: 1.2 },
+    mqtt: { an: true, broker: [192, 168, 1, 10], port: 1883, benutzer: 'sauna', brokerDa: true, praefix: 'homeassistant' },
+    api: { geraete: ['PWA Handy', 'Home Assistant'], kopplungRest: 0 },
+    zeitQuelle: 'ntp', offsetPt: 0, offsetSht: 0, taktMin: 5, startPlc: 'rueckfrage', summer: 2, displayAus: 5, helligkeit: 2,
+    relaisTest: null, protokoll: [], betriebsstunden: 412, busFehler: { 2: 0, 10: 0 },
+  });
+}
+netzAnfang(plc);
+
+const mqttStatus = (p) => !p.mqtt.an ? 'aus' : !p.netz.link ? 'kein Netz' : p.mqtt.brokerDa ? 'verbunden' : 'getrennt';
+const ntpOk = (p) => p.zeitQuelle === 'ntp' && p.netz.link;
+
+function suAnfang() {
+  return { pfad: [], stapel: [], idx: 1, statusSeite: 0, edit: null, frage: null, ruhe: 0, aus: false, spaeter: [], notiz: '', notizMs: 0, summer: '', summerMs: 0, letztesSignal: 0 };
+}
+let su = suAnfang();
+
+function lokal(b) {
+  const e = plc.einstellungen, q = plc.quittSeq;
+  plc.einstellungen = 'offen';
+  plcBefehl(plc, { ...b, seq: q });
+  plc.einstellungen = e; plc.quittSeq = q;
+  log('StampPLC-Tasten: ' + b.art + (b.wert !== undefined ? ' = ' + b.wert : '') + (b.id ? ' ' + b.id : ''));
+}
+const notiz = (t) => { su.notiz = t; su.notizMs = 3000; log('StampPLC: ' + t); };
+
+/* ---------- Menüs ---------- */
+const zahlFeld = (label, get, set, min, max, schritt, fmt, gesperrt) => ({ label, wert: () => fmt(get()), gesperrt, edit: { typ: 'zahl', get, set, min, max, schritt, fmt } });
+const wahlFeld = (label, get, set, werte, namen, gesperrt) => ({ label, wert: () => namen[werte.indexOf(get())], gesperrt, edit: { typ: 'wahl', get, set, werte, namen } });
+const ipFeld = (label, obj, key, gesperrt) => ({ label, wert: () => IP(obj[key]), gesperrt, edit: { typ: 'ip', get: () => obj[key], set: (v) => { obj[key] = v; }, fmt: IP } });
+const info = (label, wert) => ({ label, wert: typeof wert === 'function' ? wert : () => wert });
+const untermenue = (label, menue, wert) => ({ label, menue, wert });
+const seite = (label, s, wert) => ({ label, menue: 'seite:' + s, wert });
+const aktion = (label, tun, frage, gesperrt) => ({ label, aktion: tun, frage, gesperrt });
+
+function einstellungFeld(k) {
+  const g = DialLogik.GRENZEN[k], f = FELDER[k];
+  const kurz = f.einheit.length <= 6 ? ' ' + f.einheit : '';
+  return zahlFeld(f.label, () => plc[k], (v) => lokal({ art: k, wert: v }), g.min, g.max, g.schritt, (v) => f.fmt(v) + kurz);
+}
+
+function menue(id, p) {
+  const r = plcRegister(p), laeuft = DialLogik.laeuft(p.zustand);
+  const nurAus = () => (p.zustand === 'aus' ? '' : 'Nur wenn die Sauna aus ist');
+  switch (id) {
+    case 'haupt': return { titel: 'Menü', eintraege: [
+      untermenue('Saunaabend', 'saunaabend', () => NAMEN[p.zustand]),
+      untermenue('Meldungen', 'meldungen', () => String(p.meldungen.length)),
+      untermenue('Messwerte', 'messwerte'),
+      untermenue('Einstellungen', 'einstellungen'),
+      untermenue('Netzwerk', 'netzwerk', () => (p.netz.link ? IP(p.netz.ip) : 'kein Kabel')),
+      untermenue('Home Assistant', 'ha', () => mqttStatus(p)),
+      untermenue('PWA und API', 'api', () => p.api.geraete.length + ' Geräte'),
+      untermenue('Uhrzeit', 'zeit', () => uhr(p.zeit)),
+      untermenue('Service', 'service'),
+      untermenue('System', 'system'),
+    ] };
+    case 'saunaabend': return { titel: 'Saunaabend', eintraege: [
+      zahlFeld('Solltemperatur', () => p.soll, (v) => lokal({ art: 'soll', wert: v }), 40, 110, 5, (v) => v + ' °C'),
+      laeuft
+        ? zahlFeld('Restzeit', () => Math.round(p.rest), (v) => lokal({ art: 'rest', wert: v }), 15, 360, 15, hm)
+        : zahlFeld('Saunazeit ab Bereit', () => p.dauer, (v) => lokal({ art: 'dauer', wert: v }), 30, 360, 15, hm),
+      aktion('Stoßlüften', () => lokal({ art: 'stoss' }), null, () => (laeuft ? '' : 'Nur während des Saunaabends')),
+      laeuft
+        ? aktion('Saunaabend beenden', () => lokal({ art: 'stopp' }), 'Saunaabend beenden? Ofen aus, Trocknungslauf.')
+        : aktion('Saunaabend starten', () => starten(), null, () => startGrund(p)),
+    ] };
+    case 'meldungen': return { titel: 'Meldungen', eintraege: [
+      ...p.meldungen.map((m) => aktion(({ stoerung: 'Störung', warnung: 'Warnung', hinweis: 'Hinweis', frage: 'Frage' })[m.art] + ': ' + m.text,
+        () => lokal({ art: 'quittieren', id: m.id }), 'Quittieren?')),
+      seite('Protokoll', 'protokoll', () => p.protokoll.length + ' Einträge'),
+    ] };
+    case 'messwerte': return { titel: 'Messwerte', eintraege: [
+      info('Über dem Ofen (Pt1000)', r.ofen + ' °C'), info('Oberste Bank (SHT40)', r.sitz === null ? '–' : r.sitz + ' °C'),
+      info('Feuchte Bank', r.sitzRF === null ? '–' : r.sitzRF + ' %'), info('Boden', r.boden + ' °C'), info('Feuchte Boden', r.bodenRF + ' %'),
+      info('CO₂', r.co2 + ' ppm'), info('Ofenleistung', r.leistung + ' kW'), info('Energie Saunaabend', zahl(r.energie) + ' kWh'),
+    ] };
+    case 'einstellungen': return { titel: 'Einstellungen', eintraege: [
+      wahlFeld('Regelfühler', () => p.fuehler, (v) => lokal({ art: 'fuehler', wert: v }), ['sht40', 'pt1000'], ['SHT40 Bank', 'Pt1000 Ofen'],
+        () => (laeuft ? 'Nur ohne Heizen' : '')),
+      ...['hystOben', 'hystUnten', 'co2Stufe1', 'co2Stufe2', 'probe', 'stossDauer', 'abschalt', 'tuerWarnung', 'tuerAus', 'preis', 'lautstaerke', 'tonart'].map(einstellungFeld),
+    ] };
+    case 'netzwerk': return { titel: 'Netzwerk', eintraege: [
+      info('Ethernet (PoE-Modul)', () => (p.netz.link ? '100 Mbit/s' : 'kein Kabel')),
+      wahlFeld('Adresse', () => p.netz.dhcp, (v) => { p.netz.dhcp = v; if (v) Object.assign(p.netz, { ip: [192, 168, 1, 40], maske: [255, 255, 255, 0], gw: [192, 168, 1, 1], dns: [192, 168, 1, 1] }); },
+        [true, false], ['automatisch (DHCP)', 'fest']),
+      ipFeld('IP-Adresse', p.netz, 'ip', () => (p.netz.dhcp ? 'Vom DHCP – erst „Adresse: fest“ wählen' : '')),
+      ipFeld('Netzmaske', p.netz, 'maske', () => (p.netz.dhcp ? 'Vom DHCP' : '')),
+      ipFeld('Gateway', p.netz, 'gw', () => (p.netz.dhcp ? 'Vom DHCP' : '')),
+      ipFeld('DNS', p.netz, 'dns', () => (p.netz.dhcp ? 'Vom DHCP' : '')),
+      info('Name im Netz', () => p.netz.hostname + '.local'),
+      wahlFeld('WLAN zur Einrichtung', () => p.wlan.modus, (v) => { p.wlan.modus = v; p.wlan.hotspotRest = v === 'hotspot' ? 15 : 0; }, ['aus', 'hotspot'],
+        ['aus', 'an (15 min)']),
+      seite('PWA öffnen (QR-Code)', 'qr'),
+    ] };
+    case 'ha': return { titel: 'Home Assistant', eintraege: [
+      wahlFeld('MQTT', () => p.mqtt.an, (v) => { p.mqtt.an = v; }, [true, false], ['an', 'aus']),
+      info('Status', () => mqttStatus(p)),
+      ipFeld('Broker', p.mqtt, 'broker'),
+      info('Port', () => String(p.mqtt.port)),
+      info('Benutzer / Passwort', () => p.mqtt.benutzer + ' / •••• (PWA)'),
+      info('Discovery-Präfix', () => p.mqtt.praefix + '/'),
+      aktion('Geräte neu anmelden', () => notiz(mqttStatus(p) === 'verbunden' ? 'Discovery an Home Assistant gesendet' : 'Broker nicht erreichbar')),
+    ] };
+    case 'api': return { titel: 'PWA und API', eintraege: [
+      info('Adresse', () => 'http://' + (p.netz.link ? IP(p.netz.ip) : '–')),
+      seite('PWA öffnen (QR-Code)', 'qr'),
+      aktion('Neues Gerät koppeln', () => { p.api.kopplungRest = 120000; su.stapel.push(su.idx); su.pfad.push('seite:kopplung'); su.idx = 0; }),
+      info('Gekoppelte Geräte', () => p.api.geraete.join(', ') || 'keine'),
+      aktion('Alle Geräte entkoppeln', () => { p.api.geraete = []; notiz('Alle Geräte entkoppelt'); }, 'Alle Geräte entkoppeln? PWA und Home Assistant müssen neu gekoppelt werden.'),
+    ] };
+    case 'zeit': return { titel: 'Uhrzeit', eintraege: [
+      info('Uhrzeit', () => uhrText(p.zeit)),
+      wahlFeld('Quelle', () => p.zeitQuelle, (v) => { p.zeitQuelle = v; }, ['ntp', 'hand'], ['Internet (NTP)', 'von Hand']),
+      info('Abgleich', () => (p.zeitQuelle === 'hand' ? 'von Hand' : ntpOk(p) ? 'synchron' : 'kein Netz – läuft auf RTC')),
+      zahlFeld('Uhr stellen', () => Math.floor(p.zeit), (v) => { p.zeit = v; }, 0, 1435, 5, uhrText, () => (p.zeitQuelle === 'ntp' ? 'Erst „Quelle: von Hand“ wählen' : '')),
+      info('Zeitzone', 'Europe/Vienna'),
+      info('Dial', () => (p.busOk ? 'zeigt diese Uhrzeit' : 'keine Verbindung')),
+    ] };
+    case 'service': return { titel: 'Service', eintraege: [
+      seite('Bus-Diagnose', 'bus', () => busOkZahl(p) + '/5'),
+      seite('Ein- und Ausgänge', 'io'),
+      untermenue('Relaistest', 'relais', () => (p.relaisTest ? p.relaisTest.r + ' an' : '')),
+      zahlFeld('Abgleich Pt1000', () => p.offsetPt, (v) => { p.offsetPt = v; }, -5, 5, 0.5, (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + zahl(Math.abs(v)) + ' °C'),
+      zahlFeld('Abgleich SHT40', () => p.offsetSht, (v) => { p.offsetSht = v; }, -5, 5, 0.5, (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + zahl(Math.abs(v)) + ' °C'),
+      zahlFeld('Mindesttakt K2', () => p.taktMin, (v) => { p.taktMin = v; }, 5, 15, 1, (v) => v + ' min'),
+      info('Heizzeitlimit', '6 h (fest)'),
+      wahlFeld('Start am StampPLC', () => p.startPlc, (v) => { p.startPlc = v; }, ['nie', 'rueckfrage', 'frei'], ['gesperrt', 'mit Rückfrage', 'ohne Rückfrage']),
+      info('Schaltspiele K2', () => zahl(SCHALTSPIELE_BISHER + p.schaltspiele, 0)),
+      info('Betriebsstunden Ofen', () => zahl(p.betriebsstunden, 0) + ' h'),
+      seite('Meldungsprotokoll', 'protokoll', () => String(p.protokoll.length)),
+    ] };
+    case 'relais': return { titel: 'Relaistest', eintraege: [
+      ...[['R1', 'K1 Sicherheitsschütz'], ['R2', 'K2 Regelschütz'], ['R3', 'Lüfter 1'], ['R4', 'Lüfter 2']].map(([rel, name]) =>
+        aktion(rel + ' ' + name, () => { p.relaisTest = { r: rel, rest: 10000 }; notiz(rel + ' für 10 s an'); }, null, nurAus)),
+    ] };
+    case 'system': return { titel: 'System', eintraege: [
+      info('Firmware', '0.1.0 (Prototyp)'),
+      info('Update', 'über die PWA'),
+      zahlFeld('Display aus nach', () => p.displayAus, (v) => { p.displayAus = v; }, 1, 30, 1, (v) => v + ' min'),
+      wahlFeld('Helligkeit', () => p.helligkeit, (v) => { p.helligkeit = v; }, [1, 2, 3], ['gering', 'mittel', 'hell']),
+      wahlFeld('Summer im Verteiler', () => p.summer, (v) => { p.summer = v; }, [0, 1, 2], ['aus', 'nur Störungen', 'alle Meldungen']),
+      info('microSD-Karte', () => (p.sd.da ? zahl(p.sd.frei) + ' GB frei' : 'keine')),
+      info('Messverlauf', () => (p.sd.da ? 'auf SD-Karte' : 'nur im RAM (letzte Stunden)')),
+      info('Code am Dial', 'fest in der Firmware'),
+      aktion('Neu starten', () => { su = suAnfang(); notiz('Neustart – alle Ausgänge aus, Einstellungen bleiben'); }, 'StampPLC neu starten?',
+        () => (laeuft ? 'Nicht während des Saunaabends' : '')),
+      aktion('Werkseinstellungen', () => werkseinstellungen(p), 'Alle Einstellungen zurücksetzen? Netzwerk und Home Assistant bleiben.', nurAus),
+    ] };
+    case 'seite:qr': return { titel: 'PWA öffnen', seite: 'qr', eintraege: [] };
+    case 'seite:bus': return { titel: 'Bus-Diagnose', seite: 'bus', eintraege: [] };
+    case 'seite:io': return { titel: 'Ein- und Ausgänge', seite: 'io', eintraege: [] };
+    case 'seite:protokoll': return { titel: 'Meldungsprotokoll', seite: 'protokoll', eintraege: [] };
+    case 'seite:kopplung': return { titel: 'Gerät koppeln', seite: 'kopplung', eintraege: [] };
+  }
+  return { titel: '?', eintraege: [] };
+}
+
+function werkseinstellungen(p) {
+  const neu = plcAnfang();
+  for (const k of [...EINSTELLUNGEN, 'soll', 'dauer']) p[k] = neu[k];
+  Object.assign(p, { offsetPt: 0, offsetSht: 0, taktMin: 5, startPlc: 'rueckfrage', summer: 2, displayAus: 5, helligkeit: 2 });
+  notiz('Werkseinstellungen geladen');
+}
+
+const BUS = [[1, 'EBYTE MA01 (Pt1000)'], [2, 'XY-MD04 (SHT40)'], [3, 'SenseCAP CO₂'], [4, 'Energiezähler'], [10, 'Dial']];
+const busDa = (p, adr) => (adr === 2 ? p.shtOk : adr === 10 ? p.busOk : true);
+const busOkZahl = (p) => BUS.filter(([a]) => busDa(p, a)).length;
+
+function startGrund(p) {
+  if (p.startPlc === 'nie') return 'Start nur an der Bedieneinheit (Service)';
+  if (!p.kette) return 'Sicherheitskette offen';
+  if (!regelOk(p)) return 'Regelfühler SHT40 fehlt';
+  return '';
+}
+function starten() {
+  const g = startGrund(plc);
+  if (g) { notiz(g); return; }
+  if (plc.startPlc === 'rueckfrage') su.frage = { text: 'Kabine geprüft? Nichts liegt auf dem Ofen?', ja: () => lokal({ art: 'start' }) };
+  else lokal({ art: 'start' });
+}
+
+/* ---------- Eingaben ---------- */
+function suMeldung() {
+  const weg = (m) => su.spaeter.includes(m.id + ':' + m.art);
+  return plc.meldungen.find((m) => m.art === 'stoerung' && !weg(m))
+      || plc.meldungen.find((m) => m.art === 'frage' && !weg(m))
+      || plc.meldungen.find((m) => m.art === 'warnung' && !weg(m)) || null;
+}
+function suKontext() {
+  if (su.aus) return 'aus';
+  if (su.frage) return 'frage';
+  if (suMeldung()) return 'meldung';
+  if (su.edit) return 'edit';
+  if (su.pfad.length) return 'liste';
+  return 'status';
+}
+function suListe() {
+  const m = menue(su.pfad[su.pfad.length - 1], plc);
+  return { ...m, eintraege: m.seite ? [] : [{ label: '‹ Zurück', zurueck: true }, ...m.eintraege] };
+}
+
+function plcTaste(t, halten = false) {
+  su.ruhe = 0; su.notizMs = 0;
+  const k = suKontext();
+  if (k === 'aus') { su.aus = false; return fertig(); }
+  if (halten && t === 'A') { su.pfad = []; su.stapel = []; su.edit = null; su.frage = null; su.statusSeite = 0; return fertig(); }
+  if (k === 'frage') {
+    const f = su.frage; su.frage = null;
+    if (t === 'B') f.ja(); else notiz('Abgebrochen');
+    return fertig();
+  }
+  if (k === 'meldung') {
+    const m = suMeldung();
+    if (m.art === 'frage') lokal({ art: t === 'B' ? 'quittieren' : 'ablehnen', id: m.id });
+    else if (t === 'B') lokal({ art: 'quittieren', id: m.id });
+    else { su.spaeter.push(m.id + ':' + m.art); notiz('Meldung später – bleibt unter Menü → Meldungen'); }
+    return fertig();
+  }
+  if (k === 'edit') {
+    const e = su.edit, s = e.spec;
+    if (t === 'B') {
+      if (s.typ === 'ip' && e.oktett < 3) { e.oktett++; return fertig(); }
+      s.set(s.typ === 'ip' ? [...e.wert] : e.wert); su.edit = null; log('StampPLC: ' + e.label + ' = ' + (s.typ === 'wahl' ? s.namen[s.werte.indexOf(e.wert)] : s.fmt(e.wert)));
+      return fertig();
+    }
+    const r = t === 'C' ? 1 : -1;
+    if (s.typ === 'zahl') e.wert = Math.min(s.max, Math.max(s.min, Math.round((e.wert + r * s.schritt) * 10) / 10));
+    else if (s.typ === 'wahl') e.wert = s.werte[(s.werte.indexOf(e.wert) + r + s.werte.length) % s.werte.length];
+    else e.wert[e.oktett] = (e.wert[e.oktett] + r + 256) % 256;
+    return fertig();
+  }
+  if (k === 'status') {
+    if (halten && t === 'B') {
+      if (DialLogik.laeuft(plc.zustand)) lokal({ art: 'stopp' });
+      else starten();
+    } else if (t === 'B') { su.pfad = ['haupt']; su.stapel = []; su.idx = 1; }
+    else su.statusSeite = (su.statusSeite + (t === 'C' ? 1 : -1) + STATUSSEITEN.length) % STATUSSEITEN.length;
+    return fertig();
+  }
+  // Liste oder Sonderseite
+  const l = suListe();
+  if (l.seite) { if (t === 'B') zurueck(); return fertig(); }
+  if (t !== 'B') { su.idx = (su.idx + (t === 'C' ? 1 : -1) + l.eintraege.length) % l.eintraege.length; return fertig(); }
+  const e = l.eintraege[su.idx];
+  const grund = e.gesperrt ? e.gesperrt() : '';
+  if (e.zurueck) zurueck();
+  else if (grund) notiz(grund);
+  else if (e.menue) { su.stapel.push(su.idx); su.pfad.push(e.menue); su.idx = e.menue.startsWith('seite:') ? 0 : 1; }
+  else if (e.edit) {
+    const v = e.edit.get();
+    su.edit = { spec: e.edit, label: e.label, wert: Array.isArray(v) ? [...v] : v, oktett: 0 };
+  } else if (e.aktion) {
+    if (e.frage) su.frage = { text: e.frage, ja: e.aktion };
+    else e.aktion();
+  } else notiz('Nur Anzeige');
+  return fertig();
+}
+function zurueck() { su.pfad.pop(); su.idx = su.stapel.length ? su.stapel.pop() : 1; }
+function fertig() { zeichnen(); }
+
+/* ---------- Zeit, Welt ---------- */
+function suZeit(ms, simMin) {
+  const p = plc;
+  su.ruhe += ms;
+  if (su.notizMs > 0) su.notizMs -= ms;
+  if (su.summerMs > 0) su.summerMs -= ms;
+  if (su.ruhe >= 60000 && (su.pfad.length || su.edit || su.statusSeite)) { su.pfad = []; su.stapel = []; su.edit = null; su.frage = null; su.statusSeite = 0; }
+  const stoerung = p.meldungen.some((m) => m.art === 'stoerung');
+  if (su.ruhe >= p.displayAus * 60000 && !stoerung) su.aus = true;
+  if (stoerung) su.aus = false;
+  su.spaeter = su.spaeter.filter((k) => p.meldungen.some((m) => m.id + ':' + m.art === k));
+  if (p.signal.seq !== su.letztesSignal) {
+    su.letztesSignal = p.signal.seq;
+    if (p.summer === 2 && p.signal.art) { su.summer = '♪ ' + p.signal.art; su.summerMs = 1500; }
+  }
+  if (stoerung && p.summer >= 1) { su.summer = '♪ Störung (Dauerton bis quittiert)'; su.summerMs = 600; }
+  if (p.relaisTest) { p.relaisTest.rest -= ms; if (p.relaisTest.rest <= 0) { log('StampPLC: Relaistest ' + p.relaisTest.r + ' aus'); p.relaisTest = null; } }
+  if (p.api.kopplungRest > 0) {
+    p.api.kopplungRest -= ms;
+    if (p.api.kopplungRest <= 0 && su.pfad[su.pfad.length - 1] === 'seite:kopplung') zurueck();
+  }
+  if (p.wlan.hotspotRest > 0) { p.wlan.hotspotRest -= simMin; if (p.wlan.hotspotRest <= 0) { p.wlan.modus = 'aus'; p.wlan.hotspotRest = 0; log('StampPLC: Einrichtungs-WLAN aus'); } }
+  if (!p.busOk) p.busFehler[10]++;
+  if (!p.shtOk) p.busFehler[2]++;
+  if (DialLogik.laeuft(p.zustand) && p.k2) p.betriebsstunden += simMin / 60;
+}
+
+const weltNetz = {
+  kabel() { plc.netz.link = !plc.netz.link; log(plc.netz.link ? 'Welt: Netzwerkkabel steckt wieder' : 'Welt: Netzwerkkabel gezogen'); zeichnen(); },
+  sd() { plc.sd.da = !plc.sd.da; log(plc.sd.da ? 'Welt: SD-Karte eingesteckt – Verlauf wieder auf Karte' : 'Welt: SD-Karte gezogen – Verlauf nur noch im RAM'); zeichnen(); },
+  broker() { plc.mqtt.brokerDa = !plc.mqtt.brokerDa; log(plc.mqtt.brokerDa ? 'Welt: Home Assistant wieder da' : 'Welt: Home Assistant (MQTT-Broker) aus'); zeichnen(); },
+};
+
+/* ---------- Darstellung 240 × 135 ---------- */
+function pseudoQr(text) {
+  let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const n = 25, z = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const inF = (fx, fy) => x >= fx && x < fx + 7 && y >= fy && y < fy + 7;
+    let an;
+    const f = [[0, 0], [n - 7, 0], [0, n - 7]].find(([fx, fy]) => inF(fx, fy));
+    if (f) { const dx = x - f[0], dy = y - f[1]; an = dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4); }
+    else { h = (h * 1103515245 + 12345) >>> 0; an = (h >> 16) & 1; }
+    if (an) z.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+  }
+  return `<svg width="88" height="88" viewBox="-2 -2 ${n + 4} ${n + 4}" style="background:#fff"><g fill="#000">${z.join('')}</g></svg>`;
+}
+
+function suKopf(titel, p) {
+  const netz = p.netz.link ? '<span class="ok">LAN</span>' : '<span class="fehlt">LAN</span>';
+  const ha = mqttStatus(p) === 'verbunden' ? '<span class="ok">HA</span>' : p.mqtt.an ? '<span class="fehlt">HA</span>' : '<span class="aus">HA</span>';
+  const bus = busOkZahl(p) === 5 ? '<span class="ok">Bus</span>' : '<span class="fehlt">Bus ' + busOkZahl(p) + '/5</span>';
+  const wlan = p.wlan.modus === 'hotspot' ? '<span class="ok">WLAN-Einr.</span>' : '';
+  return `<div class="pkopf"><span class="ptitel">${titel}</span><span class="picons">${wlan}${netz}${ha}${bus}<b>${uhr(p.zeit)}</b></span></div>`;
+}
+function suTasten(a, b, c) {
+  return `<div class="ptasten"><span>${a}</span><span>${b}</span><span>${c}</span></div>`;
+}
+
+function plcScreenHtml() {
+  const p = plc, r = plcRegister(p), k = suKontext();
+  const toast = su.notizMs > 0 ? `<div class="ptoast">${su.notiz}</div>` : '';
+  if (k === 'aus') return { klasse: 'paus', html: '' };
+  if (k === 'frage') return { bg: '#2a1240', html: suKopf('Rückfrage', p) + `<div class="pinhalt pmitte"><div class="ptext">${su.frage.text}</div></div>` + suTasten('Nein', 'Ja', 'Nein') };
+  if (k === 'meldung') {
+    const m = suMeldung();
+    const titel = { stoerung: '⚠ Störung', warnung: 'Warnung', frage: 'Rückfrage' }[m.art];
+    const klasse = m.art === 'stoerung' ? 'blink-stoerung' : m.art === 'warnung' ? 'blink-warnung' : '';
+    return { klasse, bg: m.art === 'frage' ? '#2a1240' : '', html: suKopf(titel, p) + `<div class="pinhalt pmitte"><div class="ptext">${m.text}</div></div>`
+      + (m.art === 'frage' ? suTasten('Nein', 'Ja', 'Nein') : suTasten('später', 'Quittieren', 'später')) + toast };
+  }
+  if (k === 'edit') {
+    const e = su.edit, s = e.spec;
+    let wert;
+    if (s.typ === 'ip') wert = e.wert.map((o, i) => `<span class="${i === e.oktett ? 'poktett' : ''}">${o}</span>`).join('.');
+    else wert = s.typ === 'wahl' ? s.namen[s.werte.indexOf(e.wert)] : s.fmt(e.wert);
+    const hinweis = s.typ === 'ip' ? `A/C ändern · B nächster Block (${e.oktett + 1}/4)` : 'A/C ändern · B übernehmen';
+    return { bg: '#2c1505', html: suKopf(e.label, p) + `<div class="pinhalt pmitte"><div class="pwert ${s.typ === 'ip' ? 'pip' : ''}">${wert}</div><div class="phint">${hinweis}</div></div>`
+      + suTasten('−', s.typ === 'ip' && e.oktett < 3 ? 'weiter' : 'OK', '+') + toast };
+  }
+  if (k === 'liste') {
+    const l = suListe();
+    if (l.seite) return { html: suKopf(l.titel, p) + `<div class="pinhalt">${sonderseite(l.seite, p)}</div>` + suTasten('', 'Zurück', '') + toast };
+    const n = l.eintraege.length, von = Math.max(0, Math.min(su.idx - 1, n - 4));
+    const zeilen = l.eintraege.slice(von, von + 4).map((e, j) => {
+      const i = von + j, grund = e.gesperrt ? e.gesperrt() : '';
+      return `<div class="pzeile${i === su.idx ? ' an' : ''}${grund ? ' gesperrt' : ''}"><span class="pl">${e.label}</span><span class="pw">${e.wert ? e.wert() : e.menue ? '›' : ''}</span></div>`;
+    }).join('');
+    const e = l.eintraege[su.idx];
+    const b = e.zurueck ? 'Zurück' : e.menue ? 'Öffnen' : e.edit ? 'Ändern' : e.aktion ? 'Ausführen' : '';
+    const balken = `<div class="pscroll"><div style="top:${(von / n) * 100}%;height:${(Math.min(4, n) / n) * 100}%"></div></div>`;
+    return { html: suKopf(l.titel, p) + `<div class="pinhalt pliste">${zeilen}${balken}</div>` + suTasten('▲', b, '▼') + toast };
+  }
+  // Status
+  const heizt = p.zustand === 'aufheizen', laeuft = DialLogik.laeuft(p.zustand);
+  const hinweis = p.meldungen.find((m) => m.art === 'hinweis' || su.spaeter.includes(m.id + ':' + m.art));
+  let inhalt;
+  if (su.statusSeite === 0) {
+    const zeile2 = laeuft ? (heizt ? 'Aufheizen auf ' + p.soll + ' °C' : 'noch ' + hm(r.rest) + ' · bis ' + uhr(r.ende)) : p.zustand === 'trocknen' ? 'Trocknen noch ' + r.trockenRest + ' min' : p.zustand === 'stoerung' ? 'Ofen aus · Lüften ' + r.trockenRest + ' min' : 'Soll ' + p.soll + ' °C · ' + hm(p.dauer);
+    inhalt = `<div class="pstatus">
+      <div class="pgross">${flamme(r.leistung > 0)}<span>${grad(r)}°</span><span class="psym">${luefterAnzeige(r, true)}</span></div>
+      <div class="prechts"><div class="pzustand z-${p.zustand}">${NAMEN[p.zustand]}</div><div>${zeile2}</div><div class="pgrau">${klima(r)}</div>
+      <div class="${p.tuer === 'offen' ? 'prot' : 'pgrau'}">Tür ${p.tuer}${p.tuer === 'offen' ? ' · ' + r.tuerOffenMin + ' min' : ''}</div></div></div>`
+      + (hinweis ? `<div class="pbanner ${hinweis.art}">${hinweis.text}</div>` : '');
+  } else if (su.statusSeite === 1) {
+    const w = [['Ofen', r.ofen + ' °C'], ['Bank', (r.sitz ?? '–') + ' °C'], ['Boden', r.boden + ' °C'], ['Feuchte', (r.sitzRF ?? '–') + ' %'],
+      ['CO₂', r.co2 + ' ppm'], ['Leistung', r.leistung + ' kW'], ['Energie', zahl(r.energie) + ' kWh'], ['Lüftung', 'Stufe ' + r.stufe]];
+    inhalt = `<div class="praster">${w.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
+  } else {
+    const rel = relais(p);
+    const w = [['Kette', p.kette ? 'OK' : 'OFFEN'], ['K1', rel.R1 ? 'an' : 'aus'], ['K2', rel.R2 ? 'an' : 'aus'], ['Lüfter', (rel.R3 ? '1 ' : '') + (rel.R4 ? '2' : '') || 'aus'],
+      ['Tür', p.tuer], ['Bus', busOkZahl(p) + '/5'], ['LAN', p.netz.link ? IP(p.netz.ip) : 'kein Kabel'], ['HA', mqttStatus(p)]];
+    inhalt = `<div class="praster">${w.map(([a, b]) => `<div><span>${a}</span><b class="${b === 'OFFEN' ? 'prot' : ''}">${b}</b></div>`).join('')}</div>`;
+  }
+  const punkte = STATUSSEITEN.map((_, i) => `<i class="${i === su.statusSeite ? 'an' : ''}"></i>`).join('');
+  return { html: suKopf(STATUSSEITEN[su.statusSeite], p) + `<div class="pinhalt">${inhalt}</div><div class="ppunkte">${punkte}</div>`
+    + suTasten('◀', 'Menü · halten: ' + (laeuft ? 'Stopp' : 'Start'), '▶') + toast };
+}
+
+function relais(p) {
+  const laeuft = DialLogik.laeuft(p.zustand), t = p.relaisTest ? p.relaisTest.r : null;
+  return { R1: (laeuft && p.kette) || t === 'R1', R2: p.k2 || t === 'R2', R3: p.stufe >= 1 || t === 'R3', R4: p.stufe === 2 || t === 'R4' };
+}
+
+function sonderseite(s, p) {
+  if (s === 'qr') {
+    const hotspot = p.wlan.modus === 'hotspot';
+    const url = hotspot ? 'http://192.168.4.1' : 'http://' + p.netz.hostname + '.local';
+    const text = hotspot ? `WLAN „Sauna-Einrichtung“<br>noch ${Math.ceil(p.wlan.hotspotRest)} min` : p.netz.link ? IP(p.netz.ip) : 'kein Netzwerk';
+    return `<div class="pqr">${pseudoQr(url)}<div><b>${url}</b><br>${text}<br><span class="pgrau">Mit dem Handy scannen.<br>QR ist Platzhalter.</span></div></div>`;
+  }
+  if (s === 'kopplung') {
+    return `<div class="pmitte" style="height:100%"><div class="pgrau">In der PWA oder in Home Assistant eingeben:</div><div class="pwert">${KOPPELCODE}</div>
+      <div class="pgrau">gültig noch ${Math.ceil(p.api.kopplungRest / 1000)} s</div></div>`;
+  }
+  if (s === 'bus') {
+    return `<div class="ptab">${BUS.map(([a, n]) => `<div><span>${a}</span><span>${n}</span><b class="${busDa(p, a) ? 'pgruen' : 'prot'}">${busDa(p, a) ? 'OK' : 'keine Antwort'}</b><span class="pgrau">${p.busFehler[a] ? '×' + p.busFehler[a] : ''}</span></div>`).join('')}</div>`;
+  }
+  if (s === 'io') {
+    const rel = relais(p);
+    const e = [['I1 Kette', p.kette ? '24 V' : '0 V'], ['I2 Tür', p.tuer === 'zu' ? 'zu' : 'offen'], ['I3–I8', '–']];
+    const a = [['R1 K1', rel.R1], ['R2 K2', rel.R2], ['R3 Lüfter 1', rel.R3], ['R4 Lüfter 2', rel.R4]];
+    return `<div class="pio"><div>${e.map(([n, v]) => `<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>
+      <div>${a.map(([n, v]) => `<div><span>${n}</span><b class="${v ? 'pgruen' : 'pgrau'}">${v ? 'an' : 'aus'}${p.relaisTest && n.startsWith(p.relaisTest.r) ? ' (Test)' : ''}</b></div>`).join('')}</div></div>`;
+  }
+  if (s === 'protokoll') {
+    if (!p.protokoll.length) return '<div class="pmitte pgrau" style="height:100%">Noch keine Meldungen.</div>';
+    return `<div class="pprot">${p.protokoll.slice(0, 5).map((x) => `<div><b>${uhr(x.zeit)}</b> ${({ stoerung: 'Störung', warnung: 'Warnung', hinweis: 'Hinweis', frage: 'Frage' })[x.art]}: ${x.text}</div>`).join('')}</div>`;
+  }
+  return '';
+}
+
+function suZeichnen() {
+  const sc = plcScreenHtml();
+  const el = document.getElementById('pscreen');
+  el.className = 'pscreen ' + (sc.klasse || '');
+  el.style.background = sc.bg || '';
+  el.style.filter = plc.helligkeit === 1 ? 'brightness(.6)' : plc.helligkeit === 2 ? 'brightness(.85)' : '';
+  el.innerHTML = sc.html;
+  document.getElementById('psummer').textContent = su.summerMs > 0 ? 'Summer StampPLC: ' + su.summer : '';
+  const k = suKontext(), l = k === 'liste' ? suListe() : null;
+  tabelle('t-su', [
+    ['Ansicht', { status: 'Status · ' + STATUSSEITEN[su.statusSeite], liste: 'Menü', edit: 'Wert ändern', frage: 'Rückfrage', meldung: 'Meldung', aus: 'Display aus' }[k]],
+    ['Pfad', su.pfad.length ? su.pfad.map((x) => menue(x, plc).titel).join(' › ') : '–'],
+    ['Auswahl', l && !l.seite ? (l.eintraege[su.idx] || {}).label : '–'],
+    ['Ändern', su.edit ? su.edit.label + ' → ' + (su.edit.spec.typ === 'wahl' ? su.edit.spec.namen[su.edit.spec.werte.indexOf(su.edit.wert)] : su.edit.spec.fmt(su.edit.wert)) : '–'],
+    ['Ohne Taste seit', Math.round(su.ruhe / 1000) + ' s (Display aus nach ' + plc.displayAus + ' min)'],
+  ], vorher.su || (vorher.su = {}));
+  const p = plc;
+  tabelle('t-netz', [
+    ['Ethernet', p.netz.link ? (p.netz.dhcp ? 'DHCP · ' : 'fest · ') + IP(p.netz.ip) + ' / ' + IP(p.netz.maske) + ' · GW ' + IP(p.netz.gw) : 'kein Kabel'],
+    ['WLAN', p.wlan.modus + (p.wlan.hotspotRest > 0 ? ' (noch ' + Math.ceil(p.wlan.hotspotRest) + ' min)' : '')],
+    ['MQTT / Home Assistant', mqttStatus(p) + ' · Broker ' + IP(p.mqtt.broker) + ':' + p.mqtt.port],
+    ['API-Geräte', p.api.geraete.join(', ') || 'keine'],
+    ['Uhr', p.zeitQuelle === 'ntp' ? (ntpOk(p) ? 'NTP synchron' : 'NTP fehlt, RTC') : 'von Hand'],
+    ['Service', 'Start am StampPLC ' + p.startPlc + ' · Abgleich Pt1000 ' + p.offsetPt + ' / SHT40 ' + p.offsetSht + ' °C · Takt K2 ≥ ' + p.taktMin + ' min'],
+    ['Speicher', p.sd.da ? 'SD-Karte: Messverlauf und Protokoll dauerhaft' : 'keine SD-Karte: Verlauf nur im RAM'],
+    ['System', 'Display aus nach ' + p.displayAus + ' min · Helligkeit ' + p.helligkeit + ' · Summer ' + ['aus', 'Störungen', 'alle'][p.summer]],
+  ], vorher.netz || (vorher.netz = {}));
+  document.getElementById('b-kabel').textContent = p.netz.link ? 'Netzwerkkabel ziehen' : 'Netzwerkkabel stecken';
+  document.getElementById('b-sd').textContent = p.sd.da ? 'SD-Karte ziehen' : 'SD-Karte stecken';
+  document.getElementById('b-broker').textContent = p.mqtt.brokerDa ? 'Home Assistant aus' : 'Home Assistant an';
+}
+
+/* Tasten am Gerät: kurz = Taste, 2 s gedrückt = halten (nur A und B). */
+for (const t of ['A', 'B', 'C']) {
+  const b = document.getElementById('ptaste-' + t);
+  let tm = null, gehaltenP = false;
+  b.addEventListener('pointerdown', () => { gehaltenP = false; if (t !== 'C') tm = setTimeout(() => { gehaltenP = true; tm = null; plcTaste(t, true); }, 2000); });
+  b.addEventListener('pointerup', () => { if (tm) { clearTimeout(tm); tm = null; } if (!gehaltenP) plcTaste(t); });
+  b.addEventListener('pointerleave', () => { if (tm) { clearTimeout(tm); tm = null; } });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'a') plcTaste('A'); else if (e.key === 'b') plcTaste('B'); else if (e.key === 'c') plcTaste('C');
+  else if (e.key === 'A') plcTaste('A', true); else if (e.key === 'B') plcTaste('B', true);
+});
+
+/* ---------- Geführte Abläufe ---------- */
+function neuStart(vorbereiten) {
+  dial = DialLogik.anfang(); plc = plcAnfang(); netzAnfang(plc); su = suAnfang(); logZeilen.length = 0; vorher = { plc: {}, dial: {} }; letzterTon = 0;
+  if (vorbereiten) vorbereiten(plc);
+  abfrage(0, 0); abfrage(0, 0);
+  log('— Ablauf zurückgesetzt —');
+}
+const dreh = (r, mal = 1) => () => { for (let i = 0; i < mal; i++) eingabe('drehen', r); };
+const drueck = () => eingabe('druecken');
+const halt = () => eingabe('halten');
+const code = (ziffern) => () => { for (const z of ziffern) { dreh(1, z)(); drueck(); } };
+const abwarten = () => warteEcht(0.5);
+const laeuftSchon = (p) => { p.zustand = 'bereit'; p.ist = 103; p.soll = 80; p.rest = 120; p.aufheizEnde = 45; p.energieAufheizen = 8.3; };
+
+const pt = (t, mal = 1) => () => { for (let i = 0; i < mal; i++) plcTaste(t); };
+const ph = (t) => () => plcTaste(t, true);
+const folge = (...f) => () => f.forEach((x) => x());
+
+const SZENARIEN = [
+  { titel: 'Vom Verteiler starten', text: 'Start am StampPLC mit Rückfrage, dann durch die Statusseiten blättern. Der Dial zeigt den Saunaabend mit.',
+    schritte: [
+      ['B 2 s halten: starten', ph('B')], ['B: Ja, Kabine geprüft', pt('B')], ['20 min vorspulen', () => vorspulen(20)],
+      ['C: Statusseite Messwerte', pt('C')], ['C: Statusseite Anlage (K1, K2, Lüfter)', pt('C')],
+      ['+1 h vorspulen – Bereit', () => vorspulen(60)], ['B 2 s halten: beenden', ph('B')],
+    ] },
+  { titel: 'Soll und Restzeit', text: 'Saunaabend läuft. Am StampPLC Solltemperatur und Restzeit ändern – der Dial übernimmt die Werte sofort.',
+    vorbereiten: laeuftSchon,
+    schritte: [
+      ['B: Menü', pt('B')], ['B: Saunaabend öffnen', pt('B')], ['B: Solltemperatur ändern', pt('B')],
+      ['C, C: 90 °C', pt('C', 2)], ['B: übernehmen – Dial zeigt 90 °C', pt('B')],
+      ['C: Restzeit', pt('C')], ['B, C, C, B: +30 min', folge(pt('B'), pt('C', 2), pt('B'))], ['A 2 s halten: zurück zum Status', ph('A')],
+    ] },
+  { titel: 'Feste IP-Adresse', text: 'Von DHCP auf eine feste Adresse umstellen und die IP blockweise eingeben. Danach das Netzwerkkabel ziehen.',
+    schritte: [
+      ['B: Menü', pt('B')], ['C ×4: Netzwerk', pt('C', 4)], ['B: öffnen', pt('B')], ['C: Adresse', pt('C')],
+      ['B, C, B: Adresse fest', folge(pt('B'), pt('C'), pt('B'))], ['C: IP-Adresse', pt('C')], ['B: ändern', pt('B')],
+      ['B ×3: zum letzten Block', pt('B', 3)], ['C ×10: …50', pt('C', 10)], ['B: übernehmen', pt('B')],
+      ['Welt: Netzwerkkabel ziehen – LAN rot', weltNetz.kabel],
+    ] },
+  { titel: 'Home Assistant und PWA', text: 'MQTT-Status prüfen, Home Assistant fällt aus, dann die PWA per QR-Code öffnen und ein neues Gerät koppeln.',
+    schritte: [
+      ['B: Menü', pt('B')], ['C ×5: Home Assistant', pt('C', 5)], ['B: öffnen – Status verbunden', pt('B')],
+      ['Welt: Home Assistant aus – Status getrennt, HA rot', weltNetz.broker], ['A 2 s halten: Status', ph('A')],
+      ['B, C ×6, B: PWA und API', folge(pt('B'), pt('C', 6), pt('B'))], ['C, B: QR-Code', folge(pt('C'), pt('B'))],
+      ['B: zurück', pt('B')], ['C, B: Neues Gerät koppeln – Code', folge(pt('C'), pt('B'))],
+    ] },
+  { titel: 'Störung', text: 'Saunaabend läuft, der STB löst aus. Die Störung erscheint auch am StampPLC, der Summer im Verteiler meldet sich.',
+    vorbereiten: laeuftSchon,
+    schritte: [
+      ['Welt: STB löst aus – rot blinkend, Summer', welt.stb], ['B: quittieren – Ursache besteht noch', pt('B')],
+      ['A: später – Status mit Banner', pt('A')], ['Welt: STB von Hand zurücksetzen', welt.stb],
+      ['B, C, B: Menü → Meldungen', folge(pt('B'), pt('C'), pt('B'))], ['B, B: Störung quittieren – Trocknungslauf', pt('B', 2)],
+      ['B: Protokoll', pt('B')],
+    ] },
+  { titel: 'Service', text: 'Bus-Diagnose, Ein- und Ausgänge live, Relaistest für Lüfter 1 (nur wenn die Sauna aus ist).',
+    schritte: [
+      ['B, C ×8, B: Service', folge(pt('B'), pt('C', 8), pt('B'))], ['B: Bus-Diagnose', pt('B')],
+      ['Welt: Bus trennen – Dial ohne Antwort', welt.bus], ['B, C, B: Ein- und Ausgänge', folge(pt('B'), pt('C'), pt('B'))],
+      ['Welt: Tür öffnen – I2 offen', welt.tuer], ['B, C, B: Relaistest', folge(pt('B'), pt('C'), pt('B'))],
+      ['C, C, B: R3 Lüfter 1 für 10 s', folge(pt('C', 2), pt('B'))], ['A ×3, B, A, B: zurück zu Ein- und Ausgänge', folge(pt('A', 3), pt('B'), pt('A'), pt('B'))],
+      ['11 s warten – Test endet', () => warteEcht(11)],
+    ] },
+  { titel: 'Start sperren', text: 'Im Service „Start am StampPLC“ auf gesperrt stellen. Danach geht am Verteiler nur noch Stopp.',
+    schritte: [
+      ['B, C ×8, B: Service', folge(pt('B'), pt('C', 8), pt('B'))], ['C ×7: Start am StampPLC', pt('C', 7)],
+      ['B, A, B: gesperrt', folge(pt('B'), pt('A'), pt('B'))], ['A 2 s halten: Status', ph('A')],
+      ['B 2 s halten – Start abgelehnt', ph('B')],
+    ] },
+  { titel: 'Display aus', text: 'Nach 5 min ohne Taste geht das Display aus. Eine Taste weckt nur; eine Störung schaltet es selbst ein.',
+    schritte: [
+      ['5 min nichts tun', () => warteEcht(300)], ['A: weckt nur', pt('A')], ['5 min nichts tun', () => warteEcht(300)],
+      ['Welt: STB löst aus – Display geht an', welt.stb],
+    ] },
+];
+
+let aktiv = 0, schritt = 0;
+function szenarioZeigen() {
+  const sz = SZENARIEN[aktiv];
+  document.getElementById('tabs').innerHTML = SZENARIEN.map((x, i) => `<button class="${i === aktiv ? 'aktiv' : ''}" onclick="szenarioWaehlen(${i})">${x.titel}</button>`).join('');
+  document.getElementById('szenario-text').textContent = sz.text + ' Während eines Ablaufs steht die Saunazeit.';
+  document.getElementById('schritte').innerHTML = sz.schritte.map(([label], i) =>
+    `<button class="${i < schritt ? 'fertig' : i === schritt ? 'primaer' : ''}" ${i === schritt ? '' : 'disabled'} onclick="schrittAusfuehren(${i})">${i + 1}. ${label}</button>`).join('')
+    + `<button onclick="szenarioWaehlen(${aktiv})" style="margin-top:8px">↺ Von vorn</button>`;
+}
+function szenarioWaehlen(i) {
+  aktiv = i; schritt = 0; pause = true;
+  neuStart(SZENARIEN[i].vorbereiten);
+  szenarioZeigen(); zeichnen();
+}
+function schrittAusfuehren(i) {
+  SZENARIEN[aktiv].schritte[i][1]();
+  schritt = i + 1;
+  setTimeout(() => { abfrage(0, 0); zeichnen(); }, 700);
+  szenarioZeigen(); zeichnen();
+}
+
+szenarioZeigen();
+abfrage(0);
+zeichnen();
+</script>
+</body>
+</html>
