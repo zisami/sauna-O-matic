@@ -44,10 +44,13 @@ float sekunden() { return (millis() - t0) / 1000.0f; }
 
 /** true, wenn auf der Konsole etwas angekommen ist (bricht laufende Befehle ab). */
 bool abbruch() {
-  if (!Serial.available()) return false;
-  while (Serial.available()) Serial.read();
-  p("– abgebrochen –");
-  return true;
+  bool taste = false;
+  while (Serial.available()) {
+    int ch = Serial.read();
+    if (ch != '\r' && ch != '\n') taste = true;  // Zeilenende vom Monitor ist keine Taste
+  }
+  if (taste) p("– abgebrochen –");
+  return taste;
 }
 
 // ------------------------------------------------------------ AW9523: Eingänge und Relais
@@ -307,7 +310,7 @@ void hilfe() {
   p("");
   p("=== Busprüfung (Modbus-RTU-Master, " + String(baud) + " " + formatName + ") ===");
   p("Zahlen dezimal oder mit 0x. Jede Taste bricht laufende Befehle ab.");
-  p("  scan [von] [bis]          Adressen abfragen (FC03 Reg 0), Standard 1–247");
+  p("  scan [von] [bis]          Adressen abfragen und Gerät erkennen, Standard 1–247");
   p("  probiere <adr>            eine Adresse mit 2400–19200 Bd und 8N1/8E1/8O1 versuchen");
   p("  r <adr> <reg> [anz]       Holding-Register lesen (FC03)");
   p("  i <adr> <reg> [anz]       Input-Register lesen (FC04)");
@@ -317,7 +320,8 @@ void hilfe() {
   p("  beob [sek]                alle Geräte zyklisch (Standard 2 s), Zeit ab 'null'");
   p("  aufwaermen [adr]          CO₂-Fühler (Standard 3): Zeit bis Antwort und bis Wert > 0");
   p("  antwortzeit <adr> [relais] Zeit bis zur ersten Antwort, optional Relais dabei einschalten");
-  p("  adresse ebyte|md04|co2 <alt> <neu>   Adresse setzen (nur dieses Gerät am Bus!)");
+  p("  adresse <alt> <neu>       Adresse setzen, Gerät wird erkannt (nur dieses Gerät am Bus!)");
+  p("  adresse ebyte|md04|co2 <alt> <neu>   dasselbe mit festem Gerätetyp");
   p("  io                        Eingänge I1–I8 und Relais R1–R4 anzeigen");
   p("  relais <1-4> an|aus       Relais schalten · relais aus = alle aus");
   p("  baud <rate> [8N1|8E1|8O1|8N2]   Schnittstelle umstellen");
@@ -328,6 +332,22 @@ void hilfe() {
   p("  ende                      zurück zur Bedien-Simulation (Relais gehen aus)");
 }
 
+String erkennen(uint8_t adr) {
+  uint16_t w;
+  Antwort a;
+  if (lesen(adr, 3, 0x07E8, 1, &w, a, 150) == E_OK && w == adr) return "ebyte";
+  if (lesen(adr, 3, 0x0101, 1, &w, a, 150) == E_OK && w == adr) return "md04";
+  if (lesen(adr, 3, 0x0010, 1, &w, a, 150) == E_OK && w == adr) return "co2";
+  return "";
+}
+
+String geraeteName(const String &g) {
+  if (g == "ebyte") return "Ofenfühler-Messmodul EBYTE MA01";
+  if (g == "md04") return "Kabinenfühler XY-MD04";
+  if (g == "co2") return "CO2-Fühler SenseCAP";
+  return "unbekanntes Gerät (Zähler? Dial?)";
+}
+
 void scan(long von, long bis) {
   p("Scan " + String(von) + "–" + String(bis) + " mit " + String(baud) + " " + formatName + " …");
   int gefunden = 0, gestoert = 0;
@@ -336,8 +356,9 @@ void scan(long von, long bis) {
     uint16_t w;
     Antwort a;
     Erg e = lesen(adr, 3, 0, 1, &w, a, 150);
+    if (e == E_KEINE) e = lesen(adr, 4, 1, 1, &w, a, 150);
     if (e == E_OK || e == E_AUSNAHME) {
-      p("  Adresse " + String(adr) + ": antwortet, " + ergText(a));
+      p("  Adresse " + String(adr) + ": " + geraeteName(erkennen(adr)));
       gefunden++;
     } else if (e == E_CRC || e == E_FALSCH) {
       p("  Adresse " + String(adr) + ": " + ergText(a));
@@ -458,8 +479,13 @@ void antwortzeit(long adr, long relais) {
   p("Adresse " + String(adr) + ": nach 20 s keine Antwort");
 }
 
-void adresseSetzen(const String &geraet, long alt, long neu) {
+void adresseSetzen(String geraet, long alt, long neu) {
   if (neu < 1 || neu > 247) { p("neue Adresse 1–247"); return; }
+  if (geraet.isEmpty()) {
+    geraet = erkennen(alt);
+    if (geraet.isEmpty()) { p("Adresse " + String(alt) + ": Gerät nicht erkannt. Mit Typ: adresse ebyte|md04|co2 <alt> <neu>"); return; }
+    p(geraeteName(geraet) + " erkannt");
+  }
   Antwort a;
   uint16_t w[2];
   if (geraet == "ebyte") {
@@ -510,6 +536,7 @@ void befehl(const String &eingabe) {
   else if (c == "beob") beobachten(max(1L, zahlArg(t, 1, 2)));
   else if (c == "aufwaermen") aufwaermen(zahlArg(t, 1, 3));
   else if (c == "antwortzeit" && t.size() >= 2) antwortzeit(zahlArg(t, 1, 4), constrain(zahlArg(t, 2, 0), 0, 4));
+  else if (c == "adresse" && t.size() == 3) adresseSetzen("", zahlArg(t, 1, 0), zahlArg(t, 2, 0));
   else if (c == "adresse" && t.size() >= 4) {
     String g = t[1];
     g.toLowerCase();
